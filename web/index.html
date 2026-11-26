@@ -16,11 +16,16 @@
   <header><nav><a href="https://coolcode.ca/"><strong>&gt;_</strong> CoolCode.ca</a><a href="https://github.com/jsdyer/spectrumatlas">Source ↗</a></nav></header>
   <main>
     <section class="hero" aria-labelledby="title">
-      <h1 id="title">Spectrum <span>Atlas</span></h1>
-      <p>Explore ISED’s published radio records by location, licensee, and transmit or receive frequency. Choose any of Canada’s ten provinces or three territories.</p>
+      <h1 id="title">Canadian radio <span>licence map</span></h1>
+      <p>Choose a city to find nearby radio records. Select a record to see its licensee, recorded frequencies and coordinates.</p>
       <p class="source" id="source-date">Loading extract dates…</p>
     </section>
     <fieldset class="controls" id="controls" disabled>
+      <div class="start-area">
+        <label>Find records near a city<select id="nearby-city"><option value="">Choose a city</option><optgroup label="Alberta"><option value="ab">Edmonton</option></optgroup><optgroup label="Manitoba"><option value="mb">Winnipeg</option></optgroup><optgroup label="New Brunswick"><option value="nb">Fredericton</option></optgroup><optgroup label="Newfoundland and Labrador"><option value="nl">St. John’s</option></optgroup><optgroup label="Northwest Territories"><option value="nt">Yellowknife</option></optgroup><optgroup label="Nunavut"><option value="nu">Iqaluit</option></optgroup><optgroup label="Ontario"><option value="on">Toronto</option></optgroup><optgroup label="Prince Edward Island"><option value="pe">Charlottetown</option></optgroup><optgroup label="Quebec"><option value="qc">Montréal</option></optgroup><optgroup label="Saskatchewan"><option value="sk">Regina</option></optgroup><optgroup label="Yukon"><option value="yt">Whitehorse</option></optgroup><optgroup label="British Columbia"><option value="vancouver">Vancouver</option><option value="langley">Langley</option><option value="victoria">Victoria</option><option value="kelowna">Kelowna</option></optgroup><optgroup label="Nova Scotia"><option value="halifax">Halifax</option><option value="sydney">Sydney</option><option value="yarmouth">Yarmouth</option></optgroup></select></label>
+        <a href="#results-label">View matching records ↓</a>
+      </div>
+      <p class="message" id="message" aria-live="polite">Loading the extract manifest…</p>
       <div class="filters">
         <label>Province or territory<select id="province"><option value="AB">Alberta</option><option value="BC" selected>British Columbia</option><option value="MB">Manitoba</option><option value="NB">New Brunswick</option><option value="NL">Newfoundland and Labrador</option><option value="NS">Nova Scotia</option><option value="NT">Northwest Territories</option><option value="NU">Nunavut</option><option value="ON">Ontario</option><option value="PE">Prince Edward Island</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select></label>
         <label>Extract<select id="kind"><option value="fixed">Fixed service authorizations</option><option value="terrestrial">Terrestrial spectrum licence sites</option></select></label>
@@ -29,11 +34,10 @@
       </div>
       <label class="query">Search records<input id="query" type="search" placeholder="Place, licensee, licence number or call sign"></label>
       <form class="nearby" id="nearby-form" aria-labelledby="nearby-label" novalidate>
-        <h2 id="nearby-label">Find nearby sites</h2>
+        <h2 id="nearby-label">Search around coordinates</h2>
         <div class="filters nearby-fields">
           <label>Latitude, longitude<input id="nearby-coordinates" type="text" maxlength="80" spellcheck="false" placeholder="49.2827, -123.1207" aria-describedby="nearby-status"></label>
           <label>Radius (km)<input id="nearby-radius" type="number" min="0.1" max="1000" step="any" value="25"></label>
-          <label>City centre<select id="nearby-city"><option value="">Choose a preset</option><optgroup label="Alberta"><option value="ab">Edmonton</option></optgroup><optgroup label="Manitoba"><option value="mb">Winnipeg</option></optgroup><optgroup label="New Brunswick"><option value="nb">Fredericton</option></optgroup><optgroup label="Newfoundland and Labrador"><option value="nl">St. John’s</option></optgroup><optgroup label="Northwest Territories"><option value="nt">Yellowknife</option></optgroup><optgroup label="Nunavut"><option value="nu">Iqaluit</option></optgroup><optgroup label="Ontario"><option value="on">Toronto</option></optgroup><optgroup label="Prince Edward Island"><option value="pe">Charlottetown</option></optgroup><optgroup label="Quebec"><option value="qc">Montréal</option></optgroup><optgroup label="Saskatchewan"><option value="sk">Regina</option></optgroup><optgroup label="Yukon"><option value="yt">Whitehorse</option></optgroup><optgroup label="British Columbia"><option value="vancouver">Vancouver</option><option value="langley">Langley</option><option value="victoria">Victoria</option><option value="kelowna">Kelowna</option></optgroup><optgroup label="Nova Scotia"><option value="halifax">Halifax</option><option value="sydney">Sydney</option><option value="yarmouth">Yarmouth</option></optgroup></select></label>
         </div>
         <div class="actions"><button type="submit">Search within radius</button><button type="button" id="nearby-clear" disabled>Clear nearby search</button></div>
         <p id="nearby-status" class="meta" role="status">Enter coordinates, choose a city or pick a centre on the map.</p>
@@ -44,10 +48,9 @@
         <label class="toggle"><input id="basemap" type="checkbox" checked> OpenStreetMap background</label>
       </div>
     </fieldset>
-    <p class="message" id="message" aria-live="polite">Loading the extract manifest…</p>
     <div class="workspace">
       <section class="panel" aria-labelledby="results-label">
-        <div class="panel-head"><h2 id="results-label">Records</h2><span id="count" class="meta"></span></div>
+        <div class="panel-head"><h2 id="results-label" tabindex="-1">Radio records</h2><span id="count" class="meta"></span></div>
         <ul id="results" class="results"></ul>
         <div class="pagination"><button id="previous" type="button" disabled>Previous</button><span id="page"></span><button id="next" type="button" disabled>Next</button></div>
       </section>

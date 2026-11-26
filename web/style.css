@@ -86,3 +86,9 @@ footer a{white-space:normal}
 #map .leaflet-control-attribution a{color:#15575a}
 #map .leaflet-control-attribution{color:#20342b}
 @media(max-width:760px){.controls .toggle{margin-left:0}.nearby-fields{grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))}}
+
+.start-area { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; align-items: end; }
+.start-area label { flex: 1 1 13rem; max-width: 24rem; }
+.start-area a { padding-block: .55rem; }
+.controls .message { margin: .8rem 0 1rem; }
+#results-label { scroll-margin-top: 1rem; }

@@ -37,6 +37,18 @@ def run():
                 assert not page.locator('#nearby-coordinates').input_value()
                 page.screenshot(path=directory/'desktop.png', full_page=True)
                 page.set_viewport_size({'width': 390, 'height': 844})
+                page.goto('about:blank')
+                page.goto(f'http://127.0.0.1:{server.server_port}/')
+                page.locator('#results button').first.wait_for()
+                city = page.locator('#nearby-city').bounding_box()
+                assert city['y'] >= 0 and city['y'] + city['height'] < 844
+                page.locator('#nearby-city').select_option('halifax')
+                page.wait_for_function("""() => document.querySelector('#message').textContent.includes('nearest first')
+                    && document.querySelector('#results-label').textContent.includes('Halifax')""")
+                page.get_by_role('link', name='View matching records').click()
+                assert page.locator('#province').input_value() == 'NS'
+                assert page.locator('#results button').count() > 0
+                page.evaluate('window.scrollTo(0, 0)')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 page.screenshot(path=directory/'mobile.png', full_page=True)
                 assert not errors, errors

@@ -165,7 +165,15 @@ function renderList() {
   get('export').disabled = !matches.length;
 }
 
+function updateResultHeading() {
+  const province = get('province').selectedOptions[0].textContent;
+  get('results-label').textContent = nearby
+    ? `Radio records within ${kilometres(nearby.radius)} of ${nearby.label || 'the selected point'}`
+    : province + ' radio records';
+}
+
 function filter() {
+  updateResultHeading();
   if (!rows.length) return;
   page = 0;
   const terms = [...new Set(normalize(get('query').value.trim()).split(/\s+/).filter(Boolean))];
@@ -206,6 +214,7 @@ async function load() {
   show(undefined);
   if (!nearby) map.setView(...regionalView[province]);
   queueMap();
+  updateResultHeading();
   get('source-date').textContent = `ISED · extract archive ${active.extractDate} · built ${manifest.built}`;
   get('message').textContent = `Loading ${number(active.count)} records for ${province}…`;
   try {
@@ -242,6 +251,8 @@ function applyNearby() {
   clearTimeout(searchTimeout);
   setPicking(false);
   if (next.lat !== nearby?.lat || next.lng !== nearby?.lng) distances = undefined;
+  const cityOption = get('nearby-city').selectedOptions[0];
+  if (cityOption?.value) next.label = cityOption.textContent;
   nearby = next;
   get('nearby-clear').disabled = false;
   status.classList.remove('invalid');
