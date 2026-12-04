@@ -29,14 +29,15 @@ export function distancesFrom(rows, {lat, lng}) {
   });
 }
 
-export function filterRecords(rows, fields, {terms, minimum, maximum, radius, distances}) {
+export function filterRecords(rows, fields, {terms, minimum, maximum, radius, distances, txOnly=false}) {
   const boundedFrequency = Number.isFinite(minimum) || Number.isFinite(maximum);
   const matches = [];
   for (let i = 0; i < rows.length; i++) {
     if (distances && distances[i] > radius) continue;
     const row = rows[i];
     const tx = row[2], rx = row[3];
-    if (boundedFrequency && !((tx !== null && tx >= minimum && tx <= maximum)
+    if (txOnly && !(Number.isFinite(tx) && tx>=minimum && tx<maximum)) continue;
+    if (!txOnly && boundedFrequency && !((tx !== null && tx >= minimum && tx <= maximum)
       || (rx !== null && rx >= minimum && rx <= maximum))) continue;
     if (terms.length && !terms.every(term => {
       for (let field = 4; field < row.length; field++) {
@@ -48,4 +49,22 @@ export function filterRecords(rows, fields, {terms, minimum, maximum, radius, di
   }
   if (distances) matches.sort((a, b) => distances[a] - distances[b] || a - b);
   return matches;
+}
+
+// Parse the decimal directly at MHz scale to avoid rounding twice at a band edge.
+export function txRange(low, high) {
+  const convert = text => /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) && text.length<=40
+    ? Number(text+'e-3') : NaN;
+  const minimum=convert(low), maximum=convert(high);
+  return Number.isFinite(minimum) && Number.isFinite(maximum) && maximum>minimum
+    ? {minimum,maximum,txOnly:true} : null;
+}
+
+export function linkedBand(params, provinces) {
+  const keys=['province','lowKHz','highKHz'];
+  if (!keys.some(k=>params.has(k))) return undefined;
+  if (keys.some(k=>params.getAll(k).length!==1)) return null;
+  const province=params.get('province').toUpperCase();
+  const low=params.get('lowKHz'), high=params.get('highKHz');
+  return provinces.includes(province) && txRange(low,high) ? {province,low,high} : null;
 }

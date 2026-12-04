@@ -1,4 +1,4 @@
-import {distancesFrom, filterRecords, normalize, parseNearby} from './search.mjs';
+import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange} from './search.mjs?v=band';
 
 const get = name => document.getElementById(name);
 const make = (tag, text, css = '') => {
@@ -172,6 +172,36 @@ function updateResultHeading() {
     : province + ' radio records';
 }
 
+let bandMode=false;
+function bandURL(valid) {
+  const url=new URL(location.href);
+  for(const key of ['province','lowKHz','highKHz']) url.searchParams.delete(key);
+  if(valid) {
+    url.searchParams.set('province',get('province').value);
+    url.searchParams.set('lowKHz',get('minimum').value);
+    url.searchParams.set('highKHz',get('maximum').value);
+  }
+  if(url.href!==location.href) history.replaceState(null,'',url);
+}
+
+function configureBand(band) {
+  bandMode=Boolean(band);
+  get('band-note').hidden=!bandMode;
+  get('invalid-band').hidden=band!==null;
+  get('low-label').textContent=bandMode?'TX from (kHz, included)':'Minimum frequency (MHz)';
+  get('high-label').textContent=bandMode?'TX below (kHz, excluded)':'Maximum frequency (MHz)';
+  for(const id of ['minimum','maximum']) {
+    get(id).type=bandMode?'text':'number';
+    get(id).inputMode='decimal';
+    get(id).placeholder=bandMode?'Required':id==='minimum'?'No minimum':'No maximum';
+    get(id).value=bandMode?(id==='minimum'?band.low:band.high):'';
+  }
+  if(bandMode) {
+    get('province').value=band.province;
+    get('kind').value='terrestrial';
+  } else bandURL(false);
+}
+
 function filter() {
   updateResultHeading();
   if (!rows.length) return;
@@ -179,13 +209,23 @@ function filter() {
   const terms = [...new Set(normalize(get('query').value.trim()).split(/\s+/).filter(Boolean))];
   const min = get('minimum').value === '' ? -Infinity : Number(get('minimum').value);
   const max = get('maximum').value === '' ? Infinity : Number(get('maximum').value);
-  if (max < min) {
+  const range=bandMode?txRange(get('minimum').value,get('maximum').value):null;
+  if(bandMode) {
+    bandURL(range);
+    get('band-summary').textContent=range
+      ? active.province+' · '+get('minimum').value+' ≤ TX < '+get('maximum').value+' kHz · ISED extract '+active.extractDate
+      : 'Enter two non-negative decimal kHz values with the upper edge above the lower edge.';
+  }
+  if(bandMode && !range) {
+    matches=[];
+    get('message').textContent='Correct the TX band or clear it to search all frequencies.';
+  } else if (max < min) {
     matches = [];
     get('message').textContent = 'Maximum frequency must be at least the minimum.';
   } else {
     if (terms.length) normalizedIndex ??= index.map(normalize);
     if (nearby) distances ??= distancesFrom(rows, nearby);
-    matches = filterRecords(rows, normalizedIndex, {terms, minimum: min, maximum: max, radius: nearby?.radius, distances});
+    matches = filterRecords(rows, normalizedIndex, {terms, minimum: min, maximum: max, ...range, radius: nearby?.radius, distances});
     get('message').textContent = `${number(matches.length)} of ${number(rows.length)} records in this extract${nearby ? ' · nearest first' : ''}`;
   }
   if (selection !== undefined) {
@@ -216,6 +256,10 @@ async function load() {
   queueMap();
   updateResultHeading();
   get('source-date').textContent = `ISED · extract archive ${active.extractDate} · built ${manifest.built}`;
+  if(bandMode) {
+    get('band-summary').textContent='Loading the linked TX band for '+province+'…';
+    bandURL(txRange(get('minimum').value,get('maximum').value));
+  }
   get('message').textContent = `Loading ${number(active.count)} records for ${province}…`;
   try {
     const response = await fetch('./' + active.file, {signal: attempt.signal});
@@ -329,13 +373,23 @@ get('province').addEventListener('change', event => {
   clearNearby();
   load();
 });
-get('kind').addEventListener('change', load);
+get('kind').addEventListener('change', () => {
+  if(bandMode) configureBand(undefined);
+  load();
+});
+get('clear-band').addEventListener('click',()=>{
+  configureBand(undefined);
+  filter();
+  get('minimum').focus();
+});
 for (const field of ['query', 'minimum', 'maximum']) get(field).addEventListener('input', () => {
   clearTimeout(searchTimeout);
+  get("export").disabled = true;
   searchTimeout = setTimeout(filter, 200);
 });
 get('reset').addEventListener('click', () => {
   clearTimeout(searchTimeout);
+  configureBand(undefined);
   for (const field of ['query', 'minimum', 'maximum']) get(field).value = '';
   clearNearby();
   get('nearby-radius').value = '25';
@@ -366,6 +420,9 @@ try {
   const response = await fetch('./manifest.json');
   if (!response.ok) throw Error('Manifest not available');
   manifest = await response.json();
+  const provinces=manifest.shards.filter(s=>s.kind==='terrestrial').map(s=>s.province);
+  const band=linkedBand(new URLSearchParams(location.search),provinces);
+  if(band!==undefined) configureBand(band);
   get('controls').disabled = false;
   get('pick-centre').disabled = false;
   await load();

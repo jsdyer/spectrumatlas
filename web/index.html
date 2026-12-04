@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./leaflet.css">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=band"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
@@ -29,9 +29,15 @@
       <div class="filters">
         <label>Province or territory<select id="province"><option value="AB">Alberta</option><option value="BC" selected>British Columbia</option><option value="MB">Manitoba</option><option value="NB">New Brunswick</option><option value="NL">Newfoundland and Labrador</option><option value="NS">Nova Scotia</option><option value="NT">Northwest Territories</option><option value="NU">Nunavut</option><option value="ON">Ontario</option><option value="PE">Prince Edward Island</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select></label>
         <label>Extract<select id="kind"><option value="fixed">Fixed service authorizations</option><option value="terrestrial">Terrestrial spectrum licence sites</option></select></label>
-        <label>Minimum frequency (MHz)<input id="minimum" type="number" step="any" min="0" placeholder="No minimum"></label>
-        <label>Maximum frequency (MHz)<input id="maximum" type="number" step="any" min="0" placeholder="No maximum"></label>
+        <label><span id="low-label">Minimum frequency (MHz)</span><input id="minimum" type="number" step="any" min="0" placeholder="No minimum"></label>
+        <label><span id="high-label">Maximum frequency (MHz)</span><input id="maximum" type="number" step="any" min="0" placeholder="No maximum"></label>
       </div>
+      <p id="invalid-band" role="alert" hidden>The linked band is invalid or incomplete. Showing the ordinary search without a band filter.</p>
+      <section id="band-note" hidden aria-label="Linked transmit band">
+        <strong id="band-summary"></strong>
+        <p>Only the reported transmit (TX) centre must fall in this band. The lower edge counts and the upper edge is excluded. Receive frequencies and channel widths do not affect the match. These are mapped ISED terrestrial site records. Several records can share a site. The extract cannot establish live use or coverage.</p>
+        <button type="button" id="clear-band">Clear band and return to TX or RX search</button>
+      </section>
       <label class="query">Search records<input id="query" type="search" placeholder="Place, licensee, licence number or call sign"></label>
       <form class="nearby" id="nearby-form" aria-labelledby="nearby-label" novalidate>
         <h2 id="nearby-label">Search around coordinates</h2>

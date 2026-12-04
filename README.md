@@ -6,6 +6,14 @@ Browse official Innovation, Science and Economic Development Canada technical sp
 Choose Nunavut and the Iqaluit city preset, then switch from fixed authorizations to terrestrial sites. The radius sorts matches by straight-line distance from the selected centre. Export the matching coordinates and frequencies.
 <!-- /coolcode:guide -->
 
+## Linked transmit bands
+
+[Open the BC terrestrial extract from 3,500,000 up to 3,650,000 kHz](https://coolcode.ca/spectrumatlas/?province=BC&lowKHz=3500000&highKHz=3650000). A linked search takes one supported two-letter province or territory code and two ordered, non-negative decimal kHz bounds. Zero is valid. The map, list and export use the reported TX centre, including the lower edge and excluding the upper edge. Receive-only matches and channel overlap do not count. Each record represents a published row with usable coordinates. The page displays the ISED archive date. Compare dates before comparing counts across tools.
+
+Edit either edge or the province to update the band link. Additional text and radius filters stay local. Clear the band, clear all filters or switch extracts to restore ordinary inclusive MHz matching on TX or RX. Malformed links show a warning and the ordinary search. Run `python3 tests/regional_browser.py` after building, with Playwright Chromium installed or CHROMIUM_PATH set. Push to main for the existing Pages build. No additional source or refresh job is required.
+
+## Nearby searches
+
 Find records near a city centre, decimal coordinates or a point picked on the map. The radius search uses straight-line distance between published site coordinates and the search centre, sorts matching records nearest first, and combines with the selected province, extract, text and frequency filters. CSV exports include the search centre, radius and each exported match's distance while the radius filter is active. Selecting a city also selects its province. Proximity calculations run in the browser. The optional OpenStreetMap background requests tiles for the area in view.
 
 ```sh

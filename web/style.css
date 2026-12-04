@@ -92,3 +92,5 @@ footer a{white-space:normal}
 .start-area a { padding-block: .55rem; }
 .controls .message { margin: .8rem 0 1rem; }
 #results-label { scroll-margin-top: 1rem; }
+#band-note,#invalid-band{margin:.8rem 0;padding:1rem;background:var(--accent-soft);color:var(--text);border-inline-start:4px solid var(--accent);overflow-wrap:anywhere}
+#band-note p{margin:.5rem 0}

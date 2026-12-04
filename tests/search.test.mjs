@@ -35,3 +35,22 @@ test('composes radius, text and frequency filters and preserves distinct colocat
   assert.deepEqual(filterRecords(rows, index, filters), [0, 1, 2, 5]);
   assert.deepEqual(filterRecords(rows, undefined, {terms: [], minimum: -Infinity, maximum: Infinity}), [0, 1, 2, 3, 4, 5]);
 });
+
+import {linkedBand,txRange} from '../web/search.mjs';
+
+test('linked bands require a known region and two distinct ordered decimal edges',()=>{
+  const parse=s=>linkedBand(new URLSearchParams(s),['BC']);
+  assert.equal(parse('unrelated=1'),undefined);
+  assert.deepEqual(parse('province=bc&lowKHz=0&highKHz=.125'),{province:'BC',low:'0',high:'.125'});
+  for(const query of ['province=ZZ&lowKHz=0&highKHz=2','province=BC&lowKHz=1','province=BC&lowKHz=&highKHz=2',
+    'province=BC&lowKHz=1&highKHz=1','province=BC&lowKHz=2&highKHz=1','province=BC&lowKHz=-1&highKHz=2',
+    'province=BC&lowKHz=0&highKHz=1e3','province=BC&lowKHz=0&highKHz=1&highKHz=2']) assert.equal(parse(query),null);
+});
+
+test('TX centres include the lower decimal edge and exclude the upper edge and RX-only matches',()=>{
+  const rows=[[0,0,3.500125,null],[0,0,3.65,3.6],[0,0,null,3.6],[0,0,3.649999,null]];
+  const options=txRange('3500.125','3650');
+  assert.deepEqual(filterRecords(rows,[],{terms:[],...options}),[0,3]);
+  assert.deepEqual(filterRecords(rows,[],{terms:[],...options,txOnly:false}),[0,1,2,3]);
+  assert.deepEqual(filterRecords(rows,[],{terms:[],...txRange('0','4000')}),[0,1,3]);
+});
