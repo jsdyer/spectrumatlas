@@ -1,24 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-CA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Find Canadian cell sites by carrier, 4G or 5G technology and structure. Compare towers, rooftops and poles or explore fixed radio authorizations.">
+  <meta name="theme-color" content="#191432">
+  <link rel="icon" href="./spectrum.svg" type="image/svg+xml">
   <title>Spectrum Atlas · Canadian Cell Sites and Radio Licences · CoolCode</title>
   <link rel="stylesheet" href="./leaflet.css">
-  <link rel="stylesheet" href="./style.css?v=sites">
+  <link rel="stylesheet" href="./style.css?v=signals">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs?v=sites"></script>
+  <script type="module" src="./app.mjs?v=signals"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
 <body>
-  <header><nav><a href="https://coolcode.ca/"><strong>&gt;_</strong> CoolCode.ca</a><a href="https://github.com/jsdyer/spectrumatlas">Source ↗</a></nav></header>
+  <header><nav aria-label="Site"><a class="brand" href="./"><img width="44" height="44" src="./spectrum.svg" alt="">Spectrum Atlas</a><a href="https://coolcode.ca/">CoolCode.ca</a><a href="https://github.com/jsdyer/spectrumatlas">Source ↗</a></nav></header>
   <main>
     <section class="hero" aria-labelledby="title">
-      <p class="eyebrow">Spectrum Atlas · Canada</p><h1 id="title">Is that a <span>cell tower?</span></h1>
-      <p>Some dots are towers. Others mark rooftops, poles, indoor equipment or other radio sites. Choose a city and a licence holder to see what they reported to Innovation, Science and Economic Development Canada (ISED).</p>
-      <p class="source" id="source-date">Loading extract dates…</p>
+      <div><p class="eyebrow">Canadian radio licences</p><h1 id="title">Is that a <span>cell tower?</span></h1>
+      <p>A dot on the map can mark a tower, a rooftop, a pole or even indoor equipment. Choose a city to see where licence holders reported antennas to Innovation, Science and Economic Development Canada (ISED).</p>
+      <p class="source" id="source-date">Loading extract dates…</p></div>
+      <img class="sites" src="./sites.svg" width="440" height="216" alt="">
     </section>
     <nav class="examples" aria-label="Try a search">
       <a href="?city=langley#compare">What carries the antennas in Langley?</a>

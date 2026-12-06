@@ -113,7 +113,7 @@ function renderMap() {
     }
     marked++;
     const point = L.circleMarker([lat, lng], {
-      color: '#16372b', weight: 1.4, fillColor: '#84e6b2', fillOpacity: .84, radius: 4, bubblingMouseEvents: false,
+      color: '#241843', weight: 1.4, fillColor: '#65ebd5', fillOpacity: .84, radius: 4, bubblingMouseEvents: false,
     });
     point.on('click', event => {
       if(picking)pickAt(event.latlng);
@@ -189,7 +189,7 @@ function renderDetail() {
   const back=make('a','Back to matching locations ↑');back.href='#results-label';
   const toMap=make('a','Back to map ↑');toMap.href='#map-label';
   detail.insertBefore(nav,list);detail.append(notes,back,toMap);
-  L.circleMarker([lat, lng], {color: '#e6ffe9', weight: 3, fillColor: '#2f9367', fillOpacity: 1, radius: 8, interactive: false}).addTo(selectedPoint);
+  L.circleMarker([lat, lng], {color: '#fff4ff', weight: 3, fillColor: '#8238bc', fillOpacity: 1, radius: 8, interactive: false}).addTo(selectedPoint);
 }
 
 function show(id, centre = false) {

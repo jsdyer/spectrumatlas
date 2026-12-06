@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 216" fill="none">
+  <defs>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#8173b0" opacity=".45"/>
+    </pattern>
+    <g id="radio" stroke="#64ead7" stroke-width="3" stroke-linecap="round">
+      <path d="M-15-12q-11 12 0 24m30-24q11 12 0 24M-23-20q-18 20 0 40m46-40q18 20 0 40"/>
+      <circle r="4.5" fill="#64ead7"/>
+    </g>
+  </defs>
+  <rect width="440" height="178" rx="10" fill="url(#grid)"/>
+  <g stroke="#8678b4" stroke-width="1.6">
+    <path d="M8 178h424M17 178v-29h22v-15h18m66 44v-32h21v-16h18v48m110 0v-44h20v-21h21v65m70 0v-31h18v-14h16v45"/>
+  </g>
+  <g stroke="#deb9ff" stroke-width="3" stroke-linejoin="round">
+    <path d="M49 178 80 55h8l31 123M84 55V31M63 72h42m-35 0 29 31H69l36 35H59l60 40m-21-106-29 31 30 0-36 35h42l-56 40"/>
+    <path d="M62 60h5v22h-5zm39 0h5v22h-5zM176 177v-69h90v69m-95-69h100M221 108V67m-13 22h26m-26-8v16m26-16v16"/>
+    <path d="M185 119h15v14h-15zm27 0h15v14h-15zm27 0h15v14h-15zm-54 27h15v14h-15zm27 0h15v31h-15zm27 0h15v14h-15z" fill="#47346c"/>
+    <path d="M351 178V83h6v95m-3-95V51m-8 22h16v26h-16zM357 109q15-17 35-5m-8 3h16" fill="#342652"/>
+  </g>
+  <use href="#radio" x="84" y="31"/><use href="#radio" x="221" y="67"/><use href="#radio" x="354" y="51"/>
+  <g fill="#e8d8ff" text-anchor="middle" font-family="monospace" font-size="15" letter-spacing="2">
+    <text x="84" y="203">TOWER</text><text x="221" y="203">ROOFTOP</text><text x="354" y="203">POLE</text>
+  </g>
+</svg>

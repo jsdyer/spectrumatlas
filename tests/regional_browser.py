@@ -22,6 +22,8 @@ def run():
                 page.route('https://tile.openstreetmap.org/**', lambda route: route.abort())
                 page.goto(f'http://127.0.0.1:{server.server_port}/')
                 page.locator('#results li').first.wait_for()
+                assert page.locator('link[rel=icon]').get_attribute('href') == './spectrum.svg'
+                assert page.locator('.brand img').evaluate('img => img.naturalWidth > 0')
                 assert page.locator('#province option').count() == 13
                 page.locator('#nearby-city').select_option('nu')
                 page.wait_for_function("document.getElementById('message').textContent.includes('nearest first')")
@@ -122,6 +124,8 @@ def run():
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 page.goto(base+'examples/halifax/')
                 assert 'Bell' in page.inner_text('main')
+                assert page.locator('link[rel=icon]').get_attribute('href') == '../../spectrum.svg'
+                assert page.locator('.brand img').evaluate('img => img.naturalWidth > 0')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 assert not errors, errors
                 browser.close()

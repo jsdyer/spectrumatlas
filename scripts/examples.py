@@ -61,10 +61,11 @@ def publish(root,shards,source):
         (folder/'index.html').write_text(f'''<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Spectrum Atlas</title><meta name="description" content="{escape(story)}">
-<link rel="canonical" href="{url}"><link rel="stylesheet" href="../../style.css?v=sites">
+<meta name="theme-color" content="#191432">
+  <link rel="icon" href="../../spectrum.svg" type="image/svg+xml">
+<link rel="canonical" href="{url}"><link rel="stylesheet" href="../../style.css?v=signals">
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script></head>
-<body data-tool="spectrumatlas"><main class="story">
-<nav><a href="../../">← Spectrum Atlas</a><a href="/">CoolCode</a></nav>
+<body data-tool="spectrumatlas"><header><nav aria-label="Site"><a class="brand" href="../../"><img src="../../spectrum.svg" width="44" height="44" alt="">Spectrum Atlas</a><a href="/">CoolCode.ca</a></nav></header><main class="story">
 <p class="eyebrow">{name} · ISED archive {shard["extractDate"]}</p><h1>{title}</h1>
 <p>{story}</p><section class="summary panel"><h2>{locations:,} coordinates · {records:,} radio records</h2>
 <p>All licence holders and technologies within 25 km of the {name} preset in {area}. Each bar counts coordinates where at least one record lists that structure.</p>
