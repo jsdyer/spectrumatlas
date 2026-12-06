@@ -29,12 +29,13 @@ export function distancesFrom(rows, {lat, lng}) {
   });
 }
 
-export function filterRecords(rows, fields, {terms, minimum, maximum, radius, distances, txOnly=false}) {
+export function filterRecords(rows, fields, {terms, minimum, maximum, radius, distances, txOnly=false, accepts}) {
   const boundedFrequency = Number.isFinite(minimum) || Number.isFinite(maximum);
   const matches = [];
   for (let i = 0; i < rows.length; i++) {
     if (distances && distances[i] > radius) continue;
     const row = rows[i];
+    if (accepts && !accepts(row)) continue;
     const tx = row[2], rx = row[3];
     if (txOnly && !(Number.isFinite(tx) && tx>=minimum && tx<maximum)) continue;
     if (!txOnly && boundedFrequency && !((tx !== null && tx >= minimum && tx <= maximum)
@@ -67,4 +68,59 @@ export function linkedBand(params, provinces) {
   const province=params.get('province').toUpperCase();
   const low=params.get('lowKHz'), high=params.get('highKHz');
   return provinces.includes(province) && txRange(low,high) ? {province,low,high} : null;
+}
+
+// Short labels group spelling variants and named divisions. Always retain the filed name.
+export function provider(name) {
+  const n = normalize(name).trim();
+  for (const [pattern, label] of [
+    [/^bell (mobility|canada|mts)\b/, 'Bell'],
+    [/^telus\b/, 'TELUS'],
+    [/^rogers communications\b/, 'Rogers'],
+    [/^videotron\b/, 'Vidéotron'],
+    [/^(sasktel\b|saskatchewan telecommunications$)/, 'SaskTel'],
+    [/^fido solutions\b/, 'Fido'],
+    [/^xplore (inc\.|spectrum\b)/, 'Xplore'],
+    [/^bragg communications inc\./, 'Eastlink (Bragg)'],
+    [/^tbaytel\b/, 'Tbaytel'],
+  ]) if (pattern.test(n)) return label;
+  return name || 'Name unavailable';
+}
+
+export const structures = {
+  T:'Purpose-built tower', R:'Building exterior or rooftop', P:'Street or utility pole',
+  S:'Water tower or silo', F:'Street furniture', M:'Transportable', O:'Other structure',
+};
+export const settings = {O:'Outdoor', I:'Indoor', U:'Underground'};
+export const technologies = {
+  LTE:'4G · LTE', '5GNR':'5G · New Radio', '5GDSS':'5G · Dynamic spectrum sharing',
+  GSM:'GSM', HSPA:'HSPA', CDMA:'CDMA',
+};
+export const describe = (values, code) => Object.hasOwn(values, code) ? values[code] : code || 'Unreported';
+export function techMatches(code, wanted) {
+  if (!wanted) return true;
+  if (wanted === 'mobile') return Object.hasOwn(technologies, code);
+  if (wanted === '5G') return code === '5GNR' || code === '5GDSS';
+  return (code || '?') === wanted;
+}
+
+export function positionGroups(rows, matches) {
+  const groups = new Map();
+  for (const id of matches) {
+    const row = rows[id], key = row[0] + ',' + row[1];
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(id);
+  }
+  return groups;
+}
+
+// Count each value once per coordinate. A position can have several values.
+export function positionCounts(groups, value) {
+  const counts = new Map();
+  for (const ids of groups.values()) {
+    const seen = new Set();
+    for (const id of ids) seen.add(value(id));
+    for (const key of seen) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
 }

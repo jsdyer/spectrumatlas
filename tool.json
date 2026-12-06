@@ -1,7 +1,7 @@
 {
   "id": "spectrumatlas",
   "title": "Spectrum Atlas",
-  "description": "Find licensed radio sites and compare frequency assignments across Canada.",
+  "description": "Explore Canadian cell sites and fixed radio records. Filter by carrier, licence holder, technology and structure to distinguish towers, rooftops, poles and indoor equipment.",
   "category": "places",
   "tags": [
     "ised",
@@ -11,7 +11,16 @@
     "wireless",
     "microwave",
     "bc",
-    "ns"
+    "ns",
+    "cell towers",
+    "5G",
+    "LTE",
+    "mobile networks",
+    "Bell",
+    "Vidéotron",
+    "Rogers",
+    "TELUS",
+    "antenna sites"
   ],
   "icon": "radio-tower",
   "url": "/spectrumatlas/",
@@ -20,7 +29,7 @@
   "access": "browser",
   "data_info": {
     "mode": "snapshot",
-    "detail": "ISED’s two technical extracts cover all ten provinces and three territories. Filter the selected region by frequency, site or distance.",
+    "detail": "ISED publishes terrestrial site filings and fixed radio authorizations across Canada. One coordinate can have many records. Only the site file reports supporting structures.",
     "probes": [
       {
         "url": "https://coolcode.ca/spectrumatlas/manifest.json",
@@ -39,5 +48,20 @@
       }
     ],
     "cadence": "Monthly"
-  }
+  },
+  "project_sitemap": true,
+  "use_cases": [
+    {
+      "path": "examples/langley/",
+      "title": "How many dots around Langley are actually towers?"
+    },
+    {
+      "path": "examples/halifax/",
+      "title": "Where does radio equipment go around Halifax?"
+    },
+    {
+      "path": "examples/montreal/",
+      "title": "Can a building in Montréal be a cell site?"
+    }
+  ]
 }

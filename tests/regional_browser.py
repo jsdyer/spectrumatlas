@@ -76,6 +76,53 @@ def run():
                 page.locator('#invalid-band').wait_for()
                 assert page.input_value('#kind')=='fixed'
                 assert page.locator('#band-note').is_hidden()
+                base=f'http://127.0.0.1:{server.server_port}/'
+                page.goto(base+'?city=langley#compare')
+                page.wait_for_selector('#providers button')
+                assert 'Langley' in page.inner_text('#summary-area')
+                assert 'Purpose-built tower' in page.inner_text('#types')
+                page.locator('#types button').filter(has_text='Purpose-built tower').click()
+                assert page.input_value('#structure')=='T'
+                assert 'structure=T' in page.url
+                assert 'Purpose-built tower' in page.inner_text('#detail')
+                page.reload()
+                page.wait_for_selector('#types button[aria-pressed=true]')
+                page.locator('#types button[aria-pressed=true]').click()
+                assert page.input_value('#structure')==''
+                page.select_option('#tech','5G')
+                with page.expect_download() as download:
+                    page.click('#export')
+                import csv
+                with download.value.path().open(encoding='utf-8') as file:
+                    rows=list(csv.DictReader(file))
+                assert rows and all(r['technology'] in ('5GNR','5GDSS') for r in rows)
+                assert 'structure_type' in rows[0] and 'provider_display_group' in rows[0]
+                assert 'tx_antenna_height_m' in rows[0] and 'tx_direction_code_and_degrees' in rows[0]
+                page.select_option('#nearby-city','halifax')
+                page.wait_for_selector('#compare:not([hidden])')
+                assert page.input_value('#tech')=='5G'
+                page.select_option('#kind','fixed')
+                page.wait_for_selector('#status-field:not([hidden])')
+                assert page.locator('#structure-field').is_hidden()
+                page.wait_for_selector('#results button')
+                assert 'Fixed radio' in page.inner_text('#detail')
+                page.goto(base+'?city=qc&provider=Videotron#compare')
+                page.wait_for_selector('#providers button[aria-pressed=true]')
+                assert page.input_value('#provider')=='Vidéotron'
+                assert 'Licence holder as filed' in page.inner_text('#detail')
+                page.select_option('#holder',index=1)
+                assert page.input_value('#holder') in page.inner_text('#detail')
+                page.fill('#query','private test')
+                page.wait_for_selector('#private-note')
+                assert 'private' not in page.url and page.locator('#share').is_hidden()
+                page.goto(base+'?city=halifax&provider=Bell#compare')
+                page.wait_for_selector('#providers button[aria-pressed=true]')
+                assert 'Bell' in page.inner_text('#detail')
+                page.set_viewport_size({'width':320,'height':740})
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.goto(base+'examples/halifax/')
+                assert 'Bell' in page.inner_text('main')
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 assert not errors, errors
                 browser.close()
         finally:

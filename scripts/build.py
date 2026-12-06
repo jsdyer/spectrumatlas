@@ -13,6 +13,11 @@ import tempfile
 from urllib.request import Request, urlopen
 import zipfile
 
+if __package__:
+    from .examples import publish
+else:
+    from examples import publish
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = 'https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/download-sms-data'
 BASE = 'https://www.ic.gc.ca/engineering/SMS_TAFL_Files/'
@@ -23,7 +28,9 @@ LEAFLET_SHA512 = 'sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB
 PROVINCES = ('AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT')
 SITE_FIELDS = ('province_code', 'latitude', 'longitude', 'tx_frequency', 'rx_frequency',
                'licence_category*', 'technology', 'location', 'licensee_name*',
-               'licence_number', 'record_id', 'date_last_changed', 'station_type')
+               'licence_number', 'record_id', 'date_last_changed', 'station_type',
+               'site_type', 'structure_type', 'structure_height', 'tx_ant_height',
+               'tx_ant_omni_indicator', 'tx_ant_azimuth')
 FIXED_FIELDS = {
     'function': 0, 'frequency': 1, 'record': 2, 'location': 31, 'callsign': 33,
     'class': 35, 'province': 39, 'latitude': 40, 'longitude': 41,
@@ -65,8 +72,12 @@ def compact(row, kind, fields):
         lat, lng = real_number(get('latitude')), real_number(get('longitude'))
         tx, rx = real_number(get('tx_frequency')), real_number(get('rx_frequency'))
         category = ' · '.join(s for s in (get('licence_category*'), get('technology')) if s)
+        direction = get('tx_ant_omni_indicator')
+        if direction == 'D' and get('tx_ant_azimuth'):
+            direction += get('tx_ant_azimuth')
         data = (get('location'), get('licensee_name*'), get('licence_number'), get('record_id'),
-                category, get('station_type'), '', get('date_last_changed'))
+                category, get('station_type'), '', get('date_last_changed'),
+                get('site_type'), get('structure_type'), get('structure_height'), get('technology'), get('tx_ant_height'), direction)
     else:
         get = lambda field: row[FIXED_FIELDS[field]].strip()
         province = get('province')
@@ -184,6 +195,7 @@ def main():
         if not cli.leaflet:
             download(LEAFLET, leaf, maximum=2000000)
         map_engine(leaf, output)
+        publish(output, shards, SOURCE)
         (output / 'manifest.json').write_text(
             json.dumps({'built': date.today().isoformat(), 'source': SOURCE, 'shards': shards}, separators=(',', ':')),
             encoding='utf-8',

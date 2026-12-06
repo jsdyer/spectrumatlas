@@ -38,6 +38,7 @@ jobs:
           tests=(tests/*.test.mjs tests/*.test.cjs)
           if (( ${#tests[@]} )); then
             node --test "${tests[@]}"
+          python3 -m unittest discover -s tests
           fi
       - name: Check the regional explorer in Chromium
         run: |

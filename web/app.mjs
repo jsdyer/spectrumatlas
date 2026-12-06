@@ -1,4 +1,4 @@
-import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange} from './search.mjs?v=band';
+import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, techMatches, positionGroups, positionCounts} from './search.mjs?v=sites';
 
 const get = name => document.getElementById(name);
 const make = (tag, text, css = '') => {
@@ -57,12 +57,34 @@ let index = [];
 let normalizedIndex;
 let rows = [];
 let matches = [];
+let groups = new Map(), positions = [], providers = new Map(), owners = [];
+const initial = new URLSearchParams(location.search);
+const facets = ['provider','holder','tech','structure','setting','status'];
+let requested = Object.fromEntries(facets.map(key => [key, initial.get(key) || '']));
+const keyOf = row => row[0]+','+row[1];
+const value = (row,i) => index[row[i]] || '';
+const fixedFile = () => active.kind === 'fixed';
+const shape = row => describe(structures,value(row,13));
+const technology = row => describe(technologies,value(row,15));
+const direction = row => {
+  const code=value(row,17);
+  if(!row[2] || !code)return '';
+  if(code==='N')return 'Non-directional';
+  if(code==='D')return 'Directional';
+  const angle=Number(code.slice(1));
+  if(!code.startsWith('D') || !Number.isFinite(angle) || angle<0 || angle>360)return 'Direction unavailable';
+  return ['N','NE','E','SE','S','SW','W','NW'][Math.round(angle/45)%8]+' · '+angle+'° from true north';
+};
+const company = row => providers.get(row[5]);
+const summary = row => fixedFile() ? 'Fixed radio · '+(value(row,10)||'Status unavailable') :
+  [technology(row),shape(row),value(row,12) && describe(settings,value(row,12))].filter(Boolean).join(' · ');
 let page = 0;
 let selection;
 let controller;
 let searchTimeout;
 let nearby;
 let distances;
+let firstView=true;
 let picking = false;
 let mapQueued = false;
 
@@ -78,27 +100,30 @@ function renderMap() {
   points.clearLayers();
   const view = map.getBounds();
   const south = view.getSouth(), north = view.getNorth(), west = view.getWest(), east = view.getEast();
-  const marked = new Set();
+  let marked = 0;
   let more = false;
-  for (const id of matches) {
+  for (const ids of positions) {
+    const id = ids[0];
     const row = rows[id];
     const lat = row[0], lng = row[1];
     if (lat < south || lat > north || lng < west || lng > east) continue;
-    const key = `${lat},${lng}`;
-    if (marked.has(key)) continue;
-    if (marked.size >= mapLimit) {
+    if (marked >= mapLimit) {
       more = true;
       break;
     }
-    marked.add(key);
+    marked++;
     const point = L.circleMarker([lat, lng], {
       color: '#16372b', weight: 1.4, fillColor: '#84e6b2', fillOpacity: .84, radius: 4, bubblingMouseEvents: false,
     });
-    point.on('click', event => picking ? pickAt(event.latlng) : show(id));
-    point.bindTooltip(make('span', label(row)));
+    point.on('click', event => {
+      if(picking)pickAt(event.latlng);
+      else {show(id);get('detail').focus();}
+    });
+    point.bindTooltip(make('span', [label(row),company(row),summary(row),
+      ids.length===1?'1 matching record':'First of '+number(ids.length)+' matching records'].join(' · ')));
     point.addTo(points);
   }
-  get('map-count').textContent = more ? `First ${number(mapLimit)} mapped points in view` : `${number(marked.size)} mapped points in view`;
+  get('map-count').textContent = more ? `Showing ${number(mapLimit)} points. Zoom in for more.` : `${number(marked)} mapped points in view`;
 }
 
 function queueMap() {
@@ -118,46 +143,83 @@ function renderDetail() {
     detail.replaceChildren(make('p', 'Select a result to inspect its frequencies and coordinates.', 'muted'));
     return;
   }
-  const [lat, lng, tx, rx, , owner, licence, recordId, technology, secondary, status, date] = record;
+  const [lat, lng, tx, rx, , owner, licence, recordId, category, secondary, status, date] = record;
   const fixed = active.kind === 'fixed';
   const fields = [
-    ['Licensee', index[owner]], ['Licence or authorization', index[licence]], ['Source record ID', index[recordId]],
+    ['Licence holder as filed', index[owner]], ['Licence or authorization number', index[licence]],
+    ...(fixed ? [] : [['Radio technology',technology(record)],['Installation',describe(settings,value(record,12))],
+      ['Supporting structure',shape(record)],['Reported structure height',value(record,12)==='O' && Number(value(record,14))>0 ? value(record,14)+' m above ground' : '']]), ['Source record ID', index[recordId]],
     ['Coordinates', `${lat}, ${lng}`], ['Distance from search centre', distances ? kilometres(distances[selection]) : ''],
-    ['Transmit', frequency(tx)], ['Receive', frequency(rx)],
-    [fixed ? 'ITU station class' : 'Licence category and technology', index[technology]],
-    [fixed ? 'Call sign' : 'Reported station type', index[secondary]],
-    ['Authorization status', index[status]], [fixed ? 'In-service date' : 'Date last changed', index[date]],
+    ['Transmit antenna height',tx && value(record,16) ? value(record,16)+' m relative to ground' : ''],
+    ['Transmit antenna direction',direction(record)],
+    ['Sends on (TX)', frequency(tx)], ['Listens on (RX)', frequency(rx)],
+    [fixed ? 'ITU station class' : 'ISED category and technology', index[category]],
+    [fixed ? 'Call sign' : 'Reported station type', index[secondary]==='FX' && !fixed ? 'Fixed station (FX)' : index[secondary]],
+    ['Authorization status', index[status]], [fixed ? 'In-service date' : 'Configuration date on file', index[date]],
   ];
   const list = make('dl');
   for (const [key, value] of fields) if (value) list.append(make('dt', key), make('dd', value));
   const source = make('a', 'Official ISED source');
   source.href = manifest.source;
   detail.replaceChildren(make('h2', label(record)), make('p', `${active.province} · ${fixed ? 'Fixed service' : 'Terrestrial spectrum site'}`, 'meta'), list, source);
+  detail.prepend(make('p',company(record)+' · '+summary(record),'eyebrow'));
+  const ids=groups.get(keyOf(record)), offset=ids.indexOf(selection);
+  const nav=make('div',undefined,'record-nav');
+  const picker=make('select');picker.setAttribute('aria-label','Matching record at these coordinates');
+  // Keep the control small even at a busy location. Adjacent pages remain reachable.
+  const start=Math.floor(offset/40)*40;
+  let ordinal=start;
+  for(const id of ids.slice(start,start+40)){
+    const r=rows[id];
+    picker.add(new Option([(++ordinal)+'. '+company(r),direction(r),bands(r),summary(r),'#'+value(r,7)].filter(Boolean).join(' · '),String(id)));
+  }
+  picker.value=String(selection);
+  const move=(id,focus)=>{show(id);get('detail').querySelector(focus).focus({preventScroll:true});};
+  picker.onchange=()=>move(Number(picker.value),'select');
+  const controls=make('div',undefined,'actions');
+  for(const [delta,name] of [[-1,'Previous record'],[1,'Next record']]){
+    const b=make('button',name);b.disabled=ids[offset+delta]===undefined;
+    b.onclick=()=>move(ids[offset+delta],ids[offset+2*delta]===undefined?'select':delta<0?'button:first-child':'button:last-child');
+    controls.append(b);
+  }
+  nav.append(make('strong','Record '+number(offset+1)+' of '+number(ids.length)+' matching at these coordinates'));
+  if(ids.length>1)nav.append(make('p','Rows can describe different frequencies or antenna directions. Some have identical displayed fields.','meta'),picker,controls);
+  const notes=make('p',fixed?'This file identifies a radio authorization. It does not give a tower type.':
+    'The licensee reported this equipment. The structure may belong to someone else. Outdoor height includes any supporting building.', 'muted');
+  const back=make('a','Back to matching locations ↑');back.href='#results-label';
+  const toMap=make('a','Back to map ↑');toMap.href='#map-label';
+  detail.insertBefore(nav,list);detail.append(notes,back,toMap);
   L.circleMarker([lat, lng], {color: '#e6ffe9', weight: 3, fillColor: '#2f9367', fillOpacity: 1, radius: 8, interactive: false}).addTo(selectedPoint);
 }
 
 function show(id, centre = false) {
   selection = id;
+  if (id!==undefined) page=Math.floor(positions.indexOf(groups.get(keyOf(rows[id])))/perPage);
   renderDetail();
   if (centre) map.setView(rows[id].slice(0, 2), Math.max(map.getZoom(), 10));
   renderList();
+  if (id!==undefined && centre) get('detail').focus();
 }
 
 function renderList() {
   const list = get('results');
   list.replaceChildren();
-  for (const id of matches.slice(page * perPage, (page + 1) * perPage)) {
+  for (const ids of positions.slice(page * perPage, (page + 1) * perPage)) {
+    const id = ids[0];
     const row = rows[id];
     const button = make('button', label(row), 'result');
     button.type = 'button';
-    button.setAttribute('aria-current', String(id === selection));
-    button.append(make('span', [distances && kilometres(distances[id]), bands(row), index[row[5]]].filter(Boolean).join(' · ')));
+    button.setAttribute('aria-current', String(ids.includes(selection)));
+    const names=[...new Set(ids.map(i=>company(rows[i])))];
+    button.append(make('strong', names.slice(0,3).join(' · ')+(names.length>3?' +'+(names.length-3):'')),
+      make('span', [distances && kilometres(distances[id]),summary(row),bands(row)].filter(Boolean).join(' · ')),
+      make('span',ids.length>1?'First of '+number(ids.length)+' records here · Explore all →':'Inspect record →'));
     button.addEventListener('click', () => show(id, true));
     const element = make('li');
     element.append(button);
     list.append(element);
   }
-  const pages = Math.ceil(matches.length / perPage);
+  const pages = Math.ceil(positions.length / perPage);
   get('count').textContent = number(matches.length);
   get('page').textContent = pages ? `Page ${number(page + 1)} / ${number(pages)}` : 'No matches';
   get('previous').disabled = page === 0;
@@ -168,20 +230,109 @@ function renderList() {
 function updateResultHeading() {
   const province = get('province').selectedOptions[0].textContent;
   get('results-label').textContent = nearby
-    ? `Radio records within ${kilometres(nearby.radius)} of ${nearby.label || 'the selected point'}`
-    : province + ' radio records';
+    ? `Locations within ${kilometres(nearby.radius)} of ${nearby.label || 'the selected point'}`
+    : province + ' locations';
 }
 
 let bandMode=false;
-function bandURL(valid) {
-  const url=new URL(location.href);
-  for(const key of ['province','lowKHz','highKHz']) url.searchParams.delete(key);
-  if(valid) {
-    url.searchParams.set('province',get('province').value);
-    url.searchParams.set('lowKHz',get('minimum').value);
-    url.searchParams.set('highKHz',get('maximum').value);
+function updateLink(range) {
+  const url=new URL(location.pathname,location.origin);
+  const q=url.searchParams;
+  if (bandMode && range) {
+    q.set('province',active.province);
+    q.set('lowKHz',get('minimum').value);
+    q.set('highKHz',get('maximum').value);
+  } else {
+    q.set('region',active.province);
+    q.set('kind',active.kind);
+    for(const key of ['minimum','maximum'])if(get(key).value)q.set(key,get(key).value);
   }
-  if(url.href!==location.href) history.replaceState(null,'',url);
+  for(const key of facets)if(get(key).value)q.set(key,get(key).value);
+  if(nearby && nearby.label){
+    q.set('city',get('nearby-city').value);q.set('km',nearby.radius);
+  }
+  const local=Boolean(get('query').value || (nearby && !nearby.label));
+  get('private-note').hidden=!local;
+  get('share').hidden=local || (bandMode && !range);
+  get('share').href=url.href+'#compare';
+  url.hash=location.hash;
+  if(url.href!==location.href)history.replaceState(null,'',url);
+}
+
+function options(key, title, entries, selected=''){
+  const input=get(key);
+  input.replaceChildren(new Option(title,''));
+  for(const [v,label] of entries)input.add(new Option(label,v));
+  const match=[...input.options].find(o=>o.value===selected) ??
+    [...input.options].find(o=>normalize(o.value)===normalize(selected));
+  if(selected && !match)input.add(new Option(selected+' (unavailable here)',selected));
+  input.value=match?.value ?? selected;
+}
+const sorted=items=>[...new Set(items)].sort((a,b)=>a.localeCompare(b));
+function holders(selected=''){
+  const group=get('provider').value;
+  options('holder','Any filed name',sorted(owners.filter(i=>!group || providers.get(i)===group).map(i=>index[i]).filter(Boolean)).map(v=>[v,v]),selected);
+}
+function setupFilters(){
+  const fixed=fixedFile();
+  providers=new Map();
+  const values=[new Set(),new Set(),new Set()];
+  for(const r of rows){
+    if(!providers.has(r[5]))providers.set(r[5],provider(value(r,5)));
+    values[0].add(value(r,fixed?10:15)||'?');
+    if(!fixed){values[1].add(value(r,13)||'?');values[2].add(value(r,12)||'?');}
+  }
+  owners=[...providers.keys()];
+  const saved=requested;requested={};
+  options('provider','All providers and organizations',sorted(providers.values()).map(v=>[v,v]),saved.provider);
+  holders(saved.holder);
+  const entries=(set,labels)=>sorted(set).map(v=>[v,v==='?'?'Unreported':describe(labels,v)]);
+  options('status','Any status',fixed?entries(values[0],{}):[],fixed?saved.status:'');
+  options('tech','All technologies',fixed?[]:[['mobile','Mobile systems including older networks'],['5G','5G · both types'],...entries(values[0],technologies)],fixed?'':saved.tech);
+  options('structure','All structures',entries(values[1],structures),fixed?'':saved.structure);
+  options('setting','All settings',entries(values[2],settings),fixed?'':saved.setting);
+  for(const k of ['tech','setting','structure','status'])get(k+'-field').hidden=k==='status'?!fixed:fixed;
+  get('scope').textContent=fixed?'Fixed authorizations include radio links between stationary locations. Switch to cell sites for tower types, heights and mobile technology.':
+    'Choose mobile systems for cell equipment, or 5G for newer radios. Provider names group related filings. The exact licensee is the name on the licence. A licence number identifies the authorization.';
+}
+
+function chart(target,counts,key,labels){
+  const host=get(target);host.replaceChildren();
+  for(const [code,count] of counts.slice(0,8)){
+    const selected=get(key).value===code;
+    const b=make('button',undefined,'bar');
+    b.type='button';b.setAttribute('aria-pressed',String(selected));
+    b.append(make('span',(selected?'✓ ':'')+(code==='?'?'Unreported':describe(labels,code))),make('b',number(count)));
+    b.style.setProperty('--fill',100*count/groups.size+'%');
+    b.onclick=()=>{
+      get(key).value=selected?'':code;
+      if(key==='provider')holders();
+      filter();
+      (host.querySelector('[aria-pressed=true]') || host.querySelector('button') || get(key)).focus({preventScroll:true});
+    };
+    host.append(b);
+  }
+  if(counts.length>8)host.append(make('p','Showing the eight most common. Use the filter above for all '+number(counts.length)+'.','meta'));
+}
+function compare(){
+  const fixed=fixedFile();
+  get('compare').hidden=false;
+  get('summary-area').textContent=[get('province').selectedOptions[0].textContent,nearby && kilometres(nearby.radius)+' around '+(nearby.label||'the chosen point'),fixed?'Fixed authorizations':'Spectrum sites',active.extractDate].filter(Boolean).join(' · ');
+  get('summary-title').tabIndex=-1;
+  get('summary-title').textContent=number(groups.size)+' mapped '+(groups.size===1?'location':'locations')+' · '+number(matches.length)+' radio '+(matches.length===1?'record':'records');
+  const applied=get('applied');applied.replaceChildren();
+  for(const k of [...facets,'query']){
+    const input=get(k);
+    if(!input.value)continue;
+    const chip=make('button',(input.selectedOptions?.[0]?.textContent || input.value)+' ×');
+    chip.title='Remove this filter';
+    chip.onclick=()=>{input.value='';if(k==='provider')holders();filter();get('summary-title').focus();};
+    applied.append(chip);
+  }
+  get('summary-note').textContent=groups.size?'Each bar counts distinct coordinates in your results. Several antennas, frequencies or licence holders can appear at one point.':'Try another provider, a wider radius or fewer filters.';
+  get('type-heading').textContent=fixed?'Locations by authorization status':'Locations by supporting structure';
+  chart('providers',positionCounts(groups,id=>company(rows[id])),'provider',{});
+  chart('types',positionCounts(groups,id=>value(rows[id],fixed?10:13)||'?'),fixed?'status':'structure',fixed?{}:structures);
 }
 
 function configureBand(band) {
@@ -199,7 +350,7 @@ function configureBand(band) {
   if(bandMode) {
     get('province').value=band.province;
     get('kind').value='terrestrial';
-  } else bandURL(false);
+  }
 }
 
 function filter() {
@@ -211,7 +362,7 @@ function filter() {
   const max = get('maximum').value === '' ? Infinity : Number(get('maximum').value);
   const range=bandMode?txRange(get('minimum').value,get('maximum').value):null;
   if(bandMode) {
-    bandURL(range);
+
     get('band-summary').textContent=range
       ? active.province+' · '+get('minimum').value+' ≤ TX < '+get('maximum').value+' kHz · ISED extract '+active.extractDate
       : 'Enter two non-negative decimal kHz values with the upper edge above the lower edge.';
@@ -225,13 +376,22 @@ function filter() {
   } else {
     if (terms.length) normalizedIndex ??= index.map(normalize);
     if (nearby) distances ??= distancesFrom(rows, nearby);
-    matches = filterRecords(rows, normalizedIndex, {terms, minimum: min, maximum: max, ...range, radius: nearby?.radius, distances});
+    const chosen=Object.fromEntries(facets.map(k=>[k,get(k).value]));
+    const accepted=new Set(owners.filter(i=>(!chosen.provider || providers.get(i)===chosen.provider) && (!chosen.holder || index[i]===chosen.holder)));
+    const accepts=r=>accepted.has(r[5]) && (!chosen.structure || (value(r,13)||'?')===chosen.structure)
+      && (!chosen.setting || (value(r,12)||'?')===chosen.setting)
+      && (!chosen.status || (value(r,10)||'?')===chosen.status)
+      && techMatches(value(r,15),chosen.tech);
+    if(terms.length)for(const i of owners)normalizedIndex[i]=normalize(index[i]+' '+providers.get(i));
+    matches = filterRecords(rows, normalizedIndex, {terms, accepts, minimum: min, maximum: max, ...range, radius: nearby?.radius, distances});
     get('message').textContent = `${number(matches.length)} of ${number(rows.length)} records in this extract${nearby ? ' · nearest first' : ''}`;
   }
-  if (selection !== undefined) {
-    if (!matches.includes(selection)) selection = undefined;
-    renderDetail();
-  }
+  groups=positionGroups(rows,matches);
+  positions=[...groups.values()];
+  selection=matches[0];
+  updateLink(range);
+  compare();
+  renderDetail();
   renderList();
   queueMap();
 }
@@ -243,6 +403,11 @@ async function load() {
   clearTimeout(searchTimeout);
   const province = get('province').value;
   const kind = get('kind').value;
+  // A city can cross an extract boundary. Keep explicit filters visible even
+  // when the next province has no matching holder or technology.
+  if(active && active.kind===kind && !get('provider').disabled)
+    requested=Object.fromEntries(facets.map(key=>[key,get(key).value]));
+  else if(active && active.kind!==kind)requested={};
   active = manifest.shards.find(shard => shard.kind === kind && shard.province === province);
   if (!active) return;
   rows = [];
@@ -251,6 +416,10 @@ async function load() {
   distances = undefined;
   matches = [];
   page = 0;
+  positions=[];groups.clear();
+  get('compare').hidden=true;
+  get('share').hidden=true;
+  for(const k of facets)get(k).disabled=true;
   show(undefined);
   if (!nearby) map.setView(...regionalView[province]);
   queueMap();
@@ -258,17 +427,22 @@ async function load() {
   get('source-date').textContent = `ISED · extract archive ${active.extractDate} · built ${manifest.built}`;
   if(bandMode) {
     get('band-summary').textContent='Loading the linked TX band for '+province+'…';
-    bandURL(txRange(get('minimum').value,get('maximum').value));
+
   }
   get('message').textContent = `Loading ${number(active.count)} records for ${province}…`;
   try {
-    const response = await fetch('./' + active.file, {signal: attempt.signal});
+    const response = await fetch('./' + active.file+'?v=sites-'+manifest.built, {signal: attempt.signal});
     if (!response.ok) throw Error('Extract file could not be loaded');
     const payload = await response.json();
     if (attempt !== controller) return;
     rows = payload.rows;
     index = payload.index;
+    if(!fixedFile() && rows[0]?.length!==18)throw Error('Reload the newer site fields');
+    setupFilters();
+    for(const k of facets)get(k).disabled=false;
     filter();
+    if(firstView && ['#compare','#results-label','#map-label'].includes(location.hash))get(location.hash.slice(1)).scrollIntoView();
+    firstView=false;
   } catch {
     if (attempt === controller) get('message').textContent = 'Could not load the extract. Change the selection or reload to retry.';
   }
@@ -355,9 +529,17 @@ get('nearby-form').addEventListener('submit', event => {
 get('nearby-coordinates').addEventListener('input', () => { get('nearby-city').value = ''; });
 get('nearby-city').addEventListener('change', event => {
   const city = cities[event.target.value];
-  if (!city) return;
+  if (!city) {clearNearby();filter();return;}
   const [, lat, lng] = city;
   get('nearby-coordinates').value = `${lat}, ${lng}`;
+  applyNearby();
+});
+get('nearby-radius').addEventListener('change',()=>{
+  if(!nearby)return;
+  if(!get('nearby-radius').checkValidity() || !get('nearby-radius').value){
+    get('nearby-radius').value=nearby.radius;
+    return;
+  }
   applyNearby();
 });
 get('nearby-clear').addEventListener('click', () => {
@@ -368,6 +550,10 @@ get('nearby-clear').addEventListener('click', () => {
 get('basemap').addEventListener('change', event => {
   if (event.target.checked) tiles.addTo(map);
   else map.removeLayer(tiles);
+});
+for(const key of facets)get(key).addEventListener('change',()=>{
+  if(key==='provider')holders();
+  filter();
 });
 get('province').addEventListener('change', event => {
   clearNearby();
@@ -393,6 +579,9 @@ get('reset').addEventListener('click', () => {
   for (const field of ['query', 'minimum', 'maximum']) get(field).value = '';
   clearNearby();
   get('nearby-radius').value = '25';
+  for(const k of facets)get(k).value='';
+  holders();
+  map.setView(...regionalView[active.province]);
   filter();
 });
 get('previous').addEventListener('click', () => { page--; renderList(); });
@@ -400,10 +589,12 @@ get('next').addEventListener('click', () => { page++; renderList(); });
 get('export').addEventListener('click', () => {
   const header = ['province','extract','latitude','longitude','transmit_mhz','receive_mhz','location','licensee',
     'licence','record_id','class_or_technology','call_sign_or_station_type','authorization_status','source_record_date','extract_date'];
+  if(!fixedFile())header.push('site_type','structure_type','reported_structure_height_m','technology','tx_antenna_height_m','tx_direction_code_and_degrees');
+  header.push('provider_display_group');
   if (nearby) header.push('distance_km', 'search_centre_latitude', 'search_centre_longitude', 'search_radius_km');
   const selectedRows = matches.slice(0, 10000).map(id => {
     const row = rows[id];
-    const fields = [active.province, active.kind, ...row.slice(0, 4), ...row.slice(4).map(i => index[i]), active.extractDate];
+    const fields = [active.province, active.kind, ...row.slice(0, 4), ...row.slice(4,12).map(i => index[i]), active.extractDate, ...row.slice(12).map(i=>index[i]), company(row)];
     if (nearby) fields.push(Number(distances[id].toFixed(3)), nearby.lat, nearby.lng, nearby.radius);
     return fields;
   });
@@ -423,6 +614,22 @@ try {
   const provinces=manifest.shards.filter(s=>s.kind==='terrestrial').map(s=>s.province);
   const band=linkedBand(new URLSearchParams(location.search),provinces);
   if(band!==undefined) configureBand(band);
+  if(band===null)get('kind').value='fixed';
+  if(band===undefined){
+    if(provinces.includes(initial.get('region')))get('province').value=initial.get('region');
+    if(initial.get('kind')==='fixed')get('kind').value='fixed';
+    for(const k of ['minimum','maximum'])get(k).value=initial.get(k)||'';
+  }
+  get('advanced').open=band!==undefined || Boolean(get('minimum').value || get('maximum').value);
+  const city=Object.hasOwn(cities,initial.get('city'))?cities[initial.get('city')]:null;
+  if(city && (!band || band.province===city[0])){
+    get('province').value=city[0];
+    get('nearby-city').value=initial.get('city');
+    get('nearby-coordinates').value=city[1]+', '+city[2];
+    const km=Number(initial.get('km'));
+    get('nearby-radius').value=km>=0.1 && km<=1000 ? km : 25;
+    applyNearby();
+  }
   get('controls').disabled = false;
   get('pick-centre').disabled = false;
   await load();

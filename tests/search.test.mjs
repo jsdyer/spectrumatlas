@@ -54,3 +54,34 @@ test('TX centres include the lower decimal edge and exclude the upper edge and R
   assert.deepEqual(filterRecords(rows,[],{terms:[],...options,txOnly:false}),[0,1,2,3]);
   assert.deepEqual(filterRecords(rows,[],{terms:[],...txRange('0','4000')}),[0,1,3]);
 });
+
+import {provider, techMatches, positionGroups, positionCounts, describe, structures} from '../web/search.mjs';
+
+test('display groups keep similarly named strangers and separately filed brands apart',()=>{
+  assert.equal(provider('Vidéotron Itée'),'Vidéotron');
+  assert.equal(provider('Videotron Ltd. dba Freedom Mobile'),'Vidéotron');
+  assert.equal(provider('Bell Mobility Inc.'),'Bell');
+  assert.equal(provider('Bell Island Harbour'),'Bell Island Harbour');
+  assert.equal(provider('FIDO SOLUTIONS INC.'),'Fido');
+  assert.equal(provider('Bragg Communications Inc.'),'Eastlink (Bragg)');
+  assert.equal(provider('Telus – Regulatory Affairs'),'TELUS');
+});
+
+test('only known mobile technology labels qualify, independently of structure',()=>{
+  for(const code of ['5GNR','5GDSS'])assert.ok(techMatches(code,'5G') && techMatches(code,'mobile'));
+  for(const code of ['Other','Wi-Fi','','LTE'])assert.equal(techMatches(code,'5G'),false);
+  assert.ok(techMatches('LTE','mobile'));
+  assert.equal(techMatches('Wi-Fi','mobile'),false);
+  assert.equal(describe(structures,'T'),'Purpose-built tower');
+  assert.equal(describe(structures,''),'Unreported');
+  assert.equal(describe(structures,'unknown'),'unknown');
+});
+
+test('collocated matches count once per coordinate and category while preserving every record',()=>{
+  const rows=[[49,-123,50],[49,-123,51],[49,-123,55],[49.1,-123,51]];
+  const ids=filterRecords(rows,[],{terms:[],accepts:r=>r[2]<55});
+  assert.deepEqual(ids,[0,1,3]);
+  const groups=positionGroups(rows,[0,1,2,3]);
+  assert.deepEqual([...groups.values()],[[0,1,2],[3]]);
+  assert.deepEqual(positionCounts(groups,i=>['A','A','B','B'][i]),[['B',2],['A',1]]);
+});

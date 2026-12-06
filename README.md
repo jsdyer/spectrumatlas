@@ -3,14 +3,26 @@
 Browse official Innovation, Science and Economic Development Canada technical spectrum records across all ten Canadian provinces and three territories. Filter a selected extract by site, licensee, call sign or licence number and a TX/RX frequency range. Inspect records on a map and export up to 10,000 matches.
 
 <!-- coolcode:guide -->
-Choose Nunavut and the Iqaluit city preset, then switch from fixed authorizations to terrestrial sites. The radius sorts matches by straight-line distance from the selected centre. Export the matching coordinates and frequencies.
+Start with Langley and choose Purpose-built tower. Compare the count with poles and rooftops. Select a location to move through its matching radio records. Try Bell around Halifax or Vidéotron around Montréal. The provider filter groups familiar names while the exact licensee filter keeps the names on file separate. Switch to fixed radio authorizations to explore stationary radio links.
 <!-- /coolcode:guide -->
+
+## Are these cell towers?
+
+The default file includes terrestrial spectrum sites. Choose **Mobile systems** for records explicitly labelled GSM, CDMA, HSPA, LTE, 5GNR or 5GDSS. Choose **Purpose-built tower** to restrict the structure as well. A building, utility pole or indoor installation can carry cellular equipment. The separate fixed radio authorization file lacks those structure and technology fields.
+
+The [ISED field guide](https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/text-format-spectrum-licence-site-data-upload) defines the station, site and structure codes. FX identifies a fixed station. The outdoor structure height includes a supporting building and can differ from the antenna height. For directional transmitting antennas, the compass label rounds the bearing to the nearest of eight directions. The exact reported angle is measured clockwise from true north and does not establish where service reaches. In CSV, D followed by degrees indicates a directional antenna, D alone lacks a bearing and N means non-directional. Antenna heights are relative to ground level. Missing and other codes stay visible. A label describes a filing and cannot confirm ownership, a customer’s serving network or current operation.
+
+The display groups combine spelling variants or explicitly named divisions, with Bragg shown under Eastlink. Fido stays separate. The original name, status where supplied, frequencies, date and identifiers remain available. The display name can differ from a current corporate parent or retail brand. Check the exact licensee.
+
+Every map point and list entry groups matching coordinates rounded to six decimal places. Select the point to inspect all matching rows there. Charts count a coordinate once per category. Multiple categories can share a coordinate, and different reported coordinates can refer to the same physical site. The CSV retains separate rows, including raw structure, setting, reported height and technology in the terrestrial file. Exports include up to 10,000 matching rows.
+
+The build recalculates three 25 km examples from the selected province or territory. See [Langley](https://coolcode.ca/spectrumatlas/examples/langley/), [Halifax](https://coolcode.ca/spectrumatlas/examples/halifax/) and [Montréal](https://coolcode.ca/spectrumatlas/examples/montreal/). Keep their preset centres aligned with web/app.mjs. Public filter links retain the city, radius, frequency and named filters. Typed search text and custom coordinates stay local. Map tiles can disclose the area in view.
 
 ## Linked transmit bands
 
 [Open the BC terrestrial extract from 3,500,000 up to 3,650,000 kHz](https://coolcode.ca/spectrumatlas/?province=BC&lowKHz=3500000&highKHz=3650000). A linked search takes one supported two-letter province or territory code and two ordered, non-negative decimal kHz bounds. Zero is valid. The map, list and export use the reported TX centre, including the lower edge and excluding the upper edge. Receive-only matches and channel overlap do not count. Each record represents a published row with usable coordinates. The page displays the ISED archive date. Compare dates before comparing counts across tools.
 
-Edit either edge or the province to update the band link. Additional text and radius filters stay local. Clear the band, clear all filters or switch extracts to restore ordinary inclusive MHz matching on TX or RX. Malformed links show a warning and the ordinary search. Run `python3 tests/regional_browser.py` after building, with Playwright Chromium installed or CHROMIUM_PATH set. Push to main for the existing Pages build. No additional source or refresh job is required.
+Edit either edge or the province to update the band link. City presets can accompany linked bands. Typed text and custom coordinates stay local. Clear the band, clear all filters or switch extracts to restore ordinary inclusive MHz matching on TX or RX. Malformed links show a warning and the ordinary search. Run `python3 tests/regional_browser.py` after building, with Playwright Chromium installed or CHROMIUM_PATH set. Push to main for the existing Pages build. No additional source or refresh job is required.
 
 ## Nearby searches
 
@@ -19,6 +31,8 @@ Find records near a city centre, decimal coordinates or a point picked on the ma
 ```sh
 python3 scripts/build.py
 node --test tests/*.test.mjs
+python3 -m unittest discover -s tests
+python3 tests/regional_browser.py
 python3 -m http.server --directory dist 8000
 ```
 
