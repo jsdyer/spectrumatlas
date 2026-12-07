@@ -56,6 +56,11 @@ def run():
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 page.screenshot(path=directory/'mobile.png', full_page=True)
                 url=f'http://127.0.0.1:{server.server_port}/?province=BC&lowKHz=3500000&highKHz=3650000'
+                # The optional neighbour can be unavailable. The direct link still works.
+                assert page.locator('.frequency-guide a').first.get_attribute('href').endswith('&province=NS#sites')
+                page.route('**/spectrum-explorer/data/bands.json',lambda route:route.fulfill(json=[
+                    dict(low=3500000,high=3650000,label='3500–3650 MHz',services='MOBILE [example]')
+                ]))
                 page.goto(url)
                 page.wait_for_function("document.querySelector('#message').textContent.includes('records in this extract')")
                 assert page.input_value('#kind')=='terrestrial'
@@ -66,6 +71,11 @@ def run():
                 expected=sum(r[2] is not None and 3500<=r[2]<3650 for r in records)
                 assert int(page.inner_text('#count').replace(',',''))==expected
                 assert shard['extractDate'] in page.inner_text('#band-summary')
+                page.locator('.frequency-scale').first.wait_for()
+                assert 'MOBILE [example]' in page.inner_text('.frequency-guide')
+                assert page.locator('#band-explorer').get_attribute('href').endswith('?mhz=3500&province=BC#sites')
+                link=page.locator('.frequency-guide a').first.get_attribute('href')
+                assert link.startswith('https://coolcode.ca/spectrum-explorer/?mhz=') and link.endswith('&province=BC#sites')
                 page.fill('#minimum','0')
                 page.fill('#maximum','3500000.125')
                 page.wait_for_function("location.search.includes('lowKHz=0&highKHz=3500000.125')")

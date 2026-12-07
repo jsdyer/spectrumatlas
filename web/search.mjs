@@ -124,3 +124,21 @@ export function positionCounts(groups, value) {
   }
   return [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
 }
+
+// Compare in MHz. Moving the decimal before conversion keeps a shared edge
+// such as 4.063 MHz in the band starting at 4063 kHz.
+export function allocationAt(bands,mhz) {
+  if(!Number.isFinite(mhz) || mhz<0)return null;
+  for(const band of bands) {
+    if(!band || !Number.isFinite(band.low) || !Number.isFinite(band.high)
+       || typeof band.services!=='string' || typeof band.label!=='string')continue;
+    const low=Number(band.low+'e-3'),high=Number(band.high+'e-3');
+    if(mhz>=low && mhz<high)return {label:band.label,services:band.services,position:(mhz-low)/(high-low)};
+  }
+  return null;
+}
+
+export function explorerURL(province,mhz) {
+  const params=new URLSearchParams({mhz,province});
+  return 'https://coolcode.ca/spectrum-explorer/?'+params+'#sites';
+}

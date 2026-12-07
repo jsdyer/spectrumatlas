@@ -3,7 +3,7 @@
 Browse official Innovation, Science and Economic Development Canada technical spectrum records across all ten Canadian provinces and three territories. Filter a selected extract by site, licensee, call sign or licence number and a TX/RX frequency range. Inspect records on a map and export up to 10,000 matches.
 
 <!-- coolcode:guide -->
-Start with Langley and choose Purpose-built tower. Compare the count with poles and rooftops. Select a location to move through its matching radio records. Try Bell around Halifax or Vidéotron around Montréal. The provider filter groups familiar names while the exact licensee filter keeps the names on file separate. Switch to fixed radio authorizations to explore stationary radio links.
+Start with Langley and choose Purpose-built tower. Compare the count with poles and rooftops. Select a location to move through its matching radio records. Try Bell around Halifax or Vidéotron around Montréal. The provider filter groups familiar names while the exact licensee filter keeps the names on file separate. Select a record to place its transmit and receive frequencies in the Canadian allocation table. Follow either frequency to Spectrum Explorer and compare the same band across provinces and territories.
 <!-- /coolcode:guide -->
 
 ## Are these cell towers?
@@ -17,6 +17,12 @@ The display groups combine spelling variants or explicitly named divisions, with
 Every map point and list entry groups matching coordinates rounded to six decimal places. Select the point to inspect all matching rows there. Charts count a coordinate once per category. Multiple categories can share a coordinate, and different reported coordinates can refer to the same physical site. The CSV retains separate rows, including raw structure, setting, reported height and technology in the terrestrial file. Exports include up to 10,000 matching rows.
 
 The build recalculates three 25 km examples from the selected province or territory. See [Langley](https://coolcode.ca/spectrumatlas/examples/langley/), [Halifax](https://coolcode.ca/spectrumatlas/examples/halifax/) and [Montréal](https://coolcode.ca/spectrumatlas/examples/montreal/). Keep their preset centres aligned with web/app.mjs. Public filter links retain the city, radius, frequency and named filters. Typed search text and custom coordinates stay local. Map tiles can disclose the area in view.
+
+## Follow a frequency
+
+[Try the 3500 MHz band near Halifax](https://coolcode.ca/spectrumatlas/?province=NS&lowKHz=3500000&highKHz=3650000&city=halifax&km=25#compare). Select a location and compare records there. The marker places the exact centre within its Canadian allocation. It says nothing about channel width, signal level or reception.
+
+The browser reads the public Spectrum Explorer allocation file at `/spectrum-explorer/data/bands.json` once per visit when needed. That request sends no search terms, coordinates or record identifiers. Each outgoing chart link includes the published frequency and province or territory. Local previews without the sibling file keep working links. Spectrum Explorer can map the entire band back here using public region or city presets. Editions, geographic filters and the treatment of missing coordinates can change counts. Receive frequencies and fixed authorizations provide useful allocation lookups even though the regional counts cover terrestrial transmit records only.
 
 ## Linked transmit bands
 

@@ -164,3 +164,11 @@ header nav{padding:.65rem 0;flex-wrap:wrap;column-gap:1.35rem}
   header nav>a:not(.brand){font-size:.75rem}
   .start-area{gap:.5rem .9rem}
 }
+
+.frequency-guide{margin:1rem 0;padding:1rem;background:var(--header);border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.frequency-guide h3{margin:0}
+.frequency-guide .channel{padding:.9rem 0;border-bottom:1px solid var(--line)}
+.frequency-guide p{margin:.35rem 0}
+.frequency-guide .muted{margin-top:.75rem}
+.frequency-scale{height:.45rem;background:var(--lilac);position:relative;margin:1rem .4rem;border-radius:.3rem}
+.frequency-scale::after{content:"";position:absolute;left:var(--position);top:50%;transform:translate(-50%,-50%);width:.42rem;height:1.45rem;background:var(--accent);border:2px solid var(--header);border-radius:.3rem}

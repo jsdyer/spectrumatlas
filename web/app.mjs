@@ -1,4 +1,4 @@
-import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, techMatches, positionGroups, positionCounts} from './search.mjs?v=sites';
+import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, techMatches, positionGroups, positionCounts, allocationAt, explorerURL} from './search.mjs?v=bands';
 
 const get = name => document.getElementById(name);
 const make = (tag, text, css = '') => {
@@ -135,6 +135,42 @@ function queueMap() {
   });
 }
 
+// Fetch the public table once. The request contains no record or search terms.
+// The links still work if the neighbouring tool's data is unavailable.
+let allocations;
+function frequencyGuide(province,tx,rx) {
+  const panel=make('section',undefined,'frequency-guide');
+  panel.append(make('h3','Where do these frequencies fit?'));
+  const channels=tx===rx ? [['Sends and listens',tx]] : [['Sends (TX)',tx],['Listens (RX)',rx]];
+  for(const [name,mhz] of channels) {
+    if(!Number.isFinite(mhz) || mhz<=0)continue;
+    const part=make('div',undefined,'channel');
+    const link=make('a','Compare '+frequency(mhz)+' in '+province+' and across Canada →');
+    link.href=explorerURL(province,mhz);
+    link.referrerPolicy='no-referrer';
+    const info=make('div');
+    part.append(make('strong',name+' · '+frequency(mhz)),info,link);
+    panel.append(part);
+    allocations ??= fetch('/spectrum-explorer/data/bands.json',{credentials:'omit',referrerPolicy:'no-referrer'})
+      .then(r=>r.ok?r.json():null).catch(()=>null);
+    allocations.then(data=>{
+      if(!part.isConnected)return;
+      const band=Array.isArray(data)?allocationAt(data,mhz):null;
+      if(!band) {
+        info.textContent='Band details unavailable here. Try Spectrum Explorer below.';
+        return;
+      }
+      const scale=make('div',undefined,'frequency-scale');
+      scale.setAttribute('aria-hidden','true');
+      scale.style.setProperty('--position',(100*band.position)+'%');
+      info.append(scale,make('span','Canadian band · '+band.label),make('p',band.services,'meta'));
+    });
+  }
+  if(panel.children.length===1)return null;
+  panel.append(make('p','The marker shows the reported frequency within each band. The service names come from Canada’s allocation table. Spectrum Explorer counts terrestrial transmit records across the whole band. Its edition and filters can differ from this map.','muted'));
+  return panel;
+}
+
 function renderDetail() {
   selectedPoint.clearLayers();
   const detail = get('detail');
@@ -188,7 +224,10 @@ function renderDetail() {
     'The licensee reported this equipment. The structure may belong to someone else. Outdoor height includes any supporting building.', 'muted');
   const back=make('a','Back to matching locations ↑');back.href='#results-label';
   const toMap=make('a','Back to map ↑');toMap.href='#map-label';
-  detail.insertBefore(nav,list);detail.append(notes,back,toMap);
+  detail.insertBefore(nav,list);
+  const guide=frequencyGuide(active.province,tx,rx);
+  if(guide)detail.insertBefore(guide,list);
+  detail.append(notes,back,toMap);
   L.circleMarker([lat, lng], {color: '#fff4ff', weight: 3, fillColor: '#8238bc', fillOpacity: 1, radius: 8, interactive: false}).addTo(selectedPoint);
 }
 
@@ -361,8 +400,13 @@ function filter() {
   const min = get('minimum').value === '' ? -Infinity : Number(get('minimum').value);
   const max = get('maximum').value === '' ? Infinity : Number(get('maximum').value);
   const range=bandMode?txRange(get('minimum').value,get('maximum').value):null;
+  const explanation=get('band-explorer');
+  explanation.hidden=!range;
+  if(range) {
+    explanation.href=explorerURL(active.province,range.minimum);
+    explanation.textContent='Explore the allocation at the lower edge ('+frequency(range.minimum)+') in Spectrum Explorer →';
+  }
   if(bandMode) {
-
     get('band-summary').textContent=range
       ? active.province+' · '+get('minimum').value+' ≤ TX < '+get('maximum').value+' kHz · ISED extract '+active.extractDate
       : 'Enter two non-negative decimal kHz values with the upper edge above the lower edge.';
@@ -426,6 +470,7 @@ async function load() {
   updateResultHeading();
   get('source-date').textContent = `ISED · extract archive ${active.extractDate} · built ${manifest.built}`;
   if(bandMode) {
+    get('band-explorer').hidden=true;
     get('band-summary').textContent='Loading the linked TX band for '+province+'…';
 
   }
@@ -441,7 +486,10 @@ async function load() {
     setupFilters();
     for(const k of facets)get(k).disabled=false;
     filter();
-    if(firstView && ['#compare','#results-label','#map-label'].includes(location.hash))get(location.hash.slice(1)).scrollIntoView();
+    if(firstView && ['#compare','#results-label','#map-label','#detail'].includes(location.hash)){
+      const target=get(location.hash.slice(1));
+      (target.hidden ? get('message') : target).scrollIntoView();
+    }
     firstView=false;
   } catch {
     if (attempt === controller) get('message').textContent = 'Could not load the extract. Change the selection or reload to retry.';

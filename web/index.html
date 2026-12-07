@@ -8,9 +8,9 @@
   <link rel="icon" href="./spectrum.svg" type="image/svg+xml">
   <title>Spectrum Atlas · Canadian Cell Sites and Radio Licences · CoolCode</title>
   <link rel="stylesheet" href="./leaflet.css">
-  <link rel="stylesheet" href="./style.css?v=signals">
+  <link rel="stylesheet" href="./style.css?v=bands">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs?v=signals"></script>
+  <script type="module" src="./app.mjs?v=bands"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
@@ -27,6 +27,7 @@
       <a href="?city=langley#compare">What carries the antennas in Langley?</a>
       <a href="?city=halifax&amp;provider=Bell#compare">Bell around Halifax</a>
       <a href="?city=qc&amp;provider=Vid%C3%A9otron#compare">Vidéotron in Montréal</a>
+      <a href="?province=NS&amp;lowKHz=3500000&amp;highKHz=3650000&amp;city=halifax&amp;km=25#compare">Who uses the 3500 MHz band near Halifax?</a>
       <a href="?city=on&amp;tech=5G&amp;structure=R#compare">Toronto rooftop and building 5G</a>
     </nav>
     <fieldset class="controls" id="controls" disabled>
@@ -58,6 +59,7 @@
       <p id="invalid-band" role="alert" hidden>The linked band is invalid or incomplete. Showing the ordinary search without a band filter.</p>
       <section id="band-note" hidden aria-label="Linked transmit band">
         <strong id="band-summary"></strong>
+        <p><a id="band-explorer" hidden></a></p>
         <p>Only the reported transmit (TX) centre must fall in this band. The lower edge counts and the upper edge is excluded. Receive frequencies and channel widths do not affect the match. These are mapped ISED terrestrial site records. Several records can share a site. The extract cannot establish live use or coverage.</p>
         <button type="button" id="clear-band">Clear band and return to TX or RX search</button>
       </section>
@@ -87,7 +89,7 @@
         <div><h3 id="type-heading"></h3><div id="types"></div></div>
       </div>
       <p class="muted">Select a bar to narrow the search. Select it again to remove that filter. A coordinate can appear in several bars. Nearby points can also describe the same installation.</p>
-      <div class="actions"><a href="#map-label">See the map ↓</a><a href="#results-label">Browse locations ↓</a><a href="#controls">Change filters ↑</a></div>
+      <div class="actions"><a href="#map-label">See the map ↓</a><a href="#results-label">Browse locations ↓</a><a href="#detail">Explain the selected frequencies ↓</a><a href="#controls">Change filters ↑</a></div>
     </section>
     <div class="workspace">
       <section class="panel" aria-labelledby="results-label">
@@ -104,6 +106,10 @@
         <article tabindex="-1" id="detail" class="panel detail" aria-label="Record details"><p class="muted">Select a result to inspect its frequencies and coordinates.</p></article>
       </div>
     </div>
+    <details class="notice"><summary>What can I learn from a frequency?</summary>
+      <p>Choose a location. Under the record, the marker places each reported frequency inside its Canadian allocation. TX is what this equipment sends. RX is what it listens for. ISED can list multiple services in one band. The licence record tells you about this particular filing.</p>
+      <p><a href="https://coolcode.ca/spectrum-explorer/?mhz=3550&amp;province=NS#sites">Try 3,550 MHz in Spectrum Explorer</a>. Compare provincial counts, then map the filings around Halifax. Counts cover the whole band and only the terrestrial transmit file. Fixed authorizations and receive-only matches fall outside that count.</p>
+    </details>
     <details class="notice"><summary>Does a licence tell me who owns the tower or serves my phone?</summary>
       <p>The licensee is the organization named in the federal file. It can use space on someone else’s structure. Multiple networks can share equipment. Your phone may use a different network, and a listed site may have changed since the extract.</p>
       <p>Provider labels group similar names for easier browsing. Bell includes Bell Mobility and Bell MTS. Vidéotron includes entries explicitly filed under its name for Freedom Mobile. Bragg Communications appears under Eastlink. Fido remains separate where the file names Fido. Check the exact licensee before comparing organizations.</p>

@@ -85,3 +85,14 @@ test('collocated matches count once per coordinate and category while preserving
   assert.deepEqual([...groups.values()],[[0,1,2],[3]]);
   assert.deepEqual(positionCounts(groups,i=>['A','A','B','B'][i]),[['B',2],['A',1]]);
 });
+
+import {allocationAt,explorerURL} from '../web/search.mjs';
+test('Allocation boundaries preserve decimal precision and never substitute a neighbouring band',()=>{
+  const table=[{low:4000,high:4063,label:'left',services:'A'},{low:4063,high:4100,label:'right',services:'B'}];
+  assert.equal(allocationAt(table,4.062999).label,'left');
+  assert.deepEqual(allocationAt(table,4.063),{label:'right',services:'B',position:0});
+  assert.equal(allocationAt(table,4.1),null);
+  assert.equal(allocationAt(table,null),null);
+  assert.equal(allocationAt([null,{}],4.02),null);
+  assert.equal(explorerURL('NS',4.063),'https://coolcode.ca/spectrum-explorer/?mhz=4.063&province=NS#sites');
+});

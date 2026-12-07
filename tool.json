@@ -1,7 +1,7 @@
 {
   "id": "spectrumatlas",
   "title": "Spectrum Atlas",
-  "description": "Explore Canadian cell sites and fixed radio records. Filter by carrier, licence holder, technology and structure to distinguish towers, rooftops, poles and indoor equipment.",
+  "description": "Map Canadian cell sites and fixed radio records by carrier, technology and structure. See where each frequency fits and compare its band in Spectrum Explorer.",
   "category": "places",
   "tags": [
     "ised",
@@ -20,7 +20,9 @@
     "Vidéotron",
     "Rogers",
     "TELUS",
-    "antenna sites"
+    "antenna sites",
+    "Spectrum Explorer",
+    "frequency allocations"
   ],
   "icon": "radio-tower",
   "url": "/spectrumatlas/",
