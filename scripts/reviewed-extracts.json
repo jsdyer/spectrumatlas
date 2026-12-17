@@ -1,4 +1,65 @@
 {
+  "aero": {
+    "csvSha256": "e0542ff4e5fa3f9a7ba4158dfd057afe57d72948a2a78af2a930d7d8e793a205",
+    "excludedByReason": {
+      "CW": 72,
+      "IP": 769,
+      "missingProvince": 14086
+    },
+    "extractDate": "2026-11-30",
+    "file": "TAFL_LTAF_Aero.csv",
+    "mappedRows": 25608,
+    "receiveOnly": 12484,
+    "recoveredRows": 0,
+    "regions": {
+      "AB": 4097,
+      "BC": 1961,
+      "MB": 3542,
+      "NB": 336,
+      "NL": 598,
+      "NS": 215,
+      "NT": 606,
+      "NU": 261,
+      "ON": 9951,
+      "PE": 38,
+      "QC": 3358,
+      "SK": 488,
+      "YT": 157
+    },
+    "sourceRows": 40535,
+    "withTx": 13122,
+    "withoutFrequency": 2
+  },
+  "broadcast": {
+    "csvSha256": "b864b5326905490d75b41295e9f6d5738c713f4ad1a4122d53cb508722b44953",
+    "excludedByReason": {
+      "missingCoordinates": 6,
+      "missingProvince": 1
+    },
+    "extractDate": "2026-11-30",
+    "file": "TAFL_Broadcast-LTAF_RadioDiff.csv",
+    "mappedRows": 4916,
+    "receiveOnly": 0,
+    "recoveredRows": 0,
+    "regions": {
+      "AB": 630,
+      "BC": 942,
+      "MB": 254,
+      "NB": 148,
+      "NL": 198,
+      "NS": 182,
+      "NT": 81,
+      "NU": 57,
+      "ON": 1091,
+      "PE": 28,
+      "QC": 937,
+      "SK": 287,
+      "YT": 81
+    },
+    "sourceRows": 4923,
+    "withTx": 4916,
+    "withoutFrequency": 0
+  },
   "fixed": {
     "csvSha256": "cd7b90ec961c9214db2f4469b1ea6835f21d37a9ea46eb0b59fc7fa5c4200fcf",
     "excludedByReason": {
@@ -25,6 +86,103 @@
     },
     "sourceRows": 109806,
     "withTx": 54889
+  },
+  "landmobile": {
+    "csvSha256": "50f8ead05fa5a3d3a4aa0bd2e31aa4562188d709e09f876149bff125fb1ae016",
+    "excludedByReason": {
+      "CW": 2080,
+      "IP": 2684,
+      "US": 24,
+      "missingProvince": 170048,
+      "multipleProvinces": 2,
+      "outsideMapCoordinates": 24
+    },
+    "extractDate": "2026-11-30",
+    "file": "TAFL_LandMobile-LTAF_MobileTerrestre.csv",
+    "mappedRows": 490337,
+    "receiveOnly": 244703,
+    "recoveredRows": 1,
+    "regions": {
+      "AB": 94294,
+      "BC": 98841,
+      "MB": 16501,
+      "NB": 9092,
+      "NL": 12235,
+      "NS": 15676,
+      "NT": 3926,
+      "NU": 2420,
+      "ON": 104922,
+      "PE": 1268,
+      "QC": 100301,
+      "SK": 27993,
+      "YT": 2868
+    },
+    "sourceRows": 665199,
+    "withTx": 245528,
+    "withoutFrequency": 106
+  },
+  "maritime": {
+    "csvSha256": "39e8d4260357cf298f26aa6e78a77e8dfcd29ab23b4b12ae85348a6ab698d524",
+    "excludedByReason": {
+      "CW": 126,
+      "IP": 5,
+      "missingCoordinates": 22,
+      "missingProvince": 2855,
+      "outsideMapCoordinates": 1
+    },
+    "extractDate": "2026-11-30",
+    "file": "TAFL_LTAF_Maritime.csv",
+    "mappedRows": 6538,
+    "receiveOnly": 3267,
+    "recoveredRows": 0,
+    "regions": {
+      "AB": 18,
+      "BC": 2039,
+      "MB": 111,
+      "NB": 191,
+      "NL": 747,
+      "NS": 768,
+      "NT": 168,
+      "NU": 112,
+      "ON": 1182,
+      "PE": 48,
+      "QC": 1138,
+      "SK": 0,
+      "YT": 16
+    },
+    "sourceRows": 9547,
+    "withTx": 3271,
+    "withoutFrequency": 0
+  },
+  "satellite": {
+    "csvSha256": "c2e26fdad5f913e15c1c9aaf2e9b810b43ce68b6a585b359005442f16bd7a0cc",
+    "excludedByReason": {
+      "CW": 5,
+      "missingProvince": 2
+    },
+    "extractDate": "2026-11-30",
+    "file": "TAFL_LTAF_Satellite.csv",
+    "mappedRows": 4863,
+    "receiveOnly": 2612,
+    "recoveredRows": 0,
+    "regions": {
+      "AB": 382,
+      "BC": 236,
+      "MB": 208,
+      "NB": 1,
+      "NL": 292,
+      "NS": 102,
+      "NT": 1176,
+      "NU": 278,
+      "ON": 988,
+      "PE": 0,
+      "QC": 760,
+      "SK": 434,
+      "YT": 6
+    },
+    "sourceRows": 4870,
+    "withTx": 2251,
+    "withoutFrequency": 0
   },
   "terrestrial": {
     "csvSha256": "7a08d4812a2a06953daf5d550af1dfa5e6d3d304573887cc9ff8d6e0eb616c9a",

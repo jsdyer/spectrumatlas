@@ -18,7 +18,7 @@ def latest_imports():
             if response.url != LIVE:
                 raise ValueError('unexpected manifest redirect')
             previous = json.loads(response.read(100000))['imports']
-        for kind in ('fixed', 'terrestrial'):
+        for kind in previous:
             report = previous[kind]
             date.fromisoformat(report['extractDate'])
             check_totals(kind, report)
@@ -82,7 +82,7 @@ def verify_output(output, files, report):
                 or info['count'] != len(rows) or info['province'] in regions):
             raise ValueError(f'{path.name}: regional output and source do not match')
         regions[info['province']] = len(rows)
-        width = 12 if info['kind'] == 'fixed' else 18
+        width = 18 if info['kind'] == 'terrestrial' else 12
         for row in rows:
             if len(row) != width:
                 raise ValueError(f'{path.name}: wrong field count')

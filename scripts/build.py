@@ -18,17 +18,19 @@ import zipfile
 
 if __package__:
     from .examples import publish
+    from .authorization_data import FILES as AUTH_FILES, read_archive
     from .site_rows import NUMBER, site_rows
     from .accounting import REVIEWED, compare, latest_imports, verify_output
 else:
     from examples import publish
+    from authorization_data import FILES as AUTH_FILES, read_archive
     from site_rows import NUMBER, site_rows
     from accounting import REVIEWED, compare, latest_imports, verify_output
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = 'https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/download-sms-data'
 BASE = 'https://www.ic.gc.ca/engineering/SMS_TAFL_Files/'
-EXTRACTS = {'fixed': 'TAFL_LTAF_Fixe.zip', 'terrestrial': 'Site_Data_Extract_FX.zip'}
+EXTRACTS = {'fixed': AUTH_FILES['fixed'], 'terrestrial': 'Site_Data_Extract_FX.zip', **{k:v for k,v in AUTH_FILES.items() if k != 'fixed'}}
 LEAFLET = 'https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz'
 # Registry SHA-512 integrity for Leaflet 1.9.4.
 LEAFLET_SHA512 = 'sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA=='
@@ -216,6 +218,34 @@ def prepare(kind, path, output, reviewed, previous):
     return shards, report
 
 
+def prepare_authorization(kind, path, output, reviewed, previous):
+    """Build province shards for each additional authorization service.
+    Keep rows in their source layer, including its RX-only and unassigned-frequency records.
+    """
+    tables = {p: {'': 0} for p in PROVINCES}
+    records = {p: [] for p in PROVINCES}
+    def consume(row, province, lat, lon, mhz):
+        frequency = float(mhz) if mhz is not None else None
+        tx, rx = (frequency, None) if row[0] == 'TX' else (None, frequency)
+        values = (row[31], row[54], row[47], row[2], row[35], row[33],
+                  STATUS.get(row[51], row[51]), row[52])
+        table = tables[province]
+        records[province].append([lat, lon, tx, rx, *(table.setdefault(v, len(table)) for v in values)])
+    report = read_archive(path, kind, consume)
+    compare(kind, report, reviewed, previous)
+    shards = []
+    for province in PROVINCES:
+        filename = f'{kind}-{province.lower()}.json'
+        info = dict(kind=kind, province=province, file=filename, count=len(records[province]),
+                    extractDate=report['extractDate'], csvSha256=report['csvSha256'])
+        (output / filename).write_text(json.dumps(dict(source=info, index=list(tables.pop(province)),
+              rows=records.pop(province)), ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        shards.append(info)
+    verify_output(output, shards, report)
+    print(json.dumps(report, sort_keys=True))
+    return shards, report
+
+
 def map_engine(path, output):
     import base64
     digest = base64.b64encode(hashlib.sha512(path.read_bytes()).digest()).decode()
@@ -235,6 +265,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixed', type=Path, help='Reuse a saved official fixed service ZIP')
     parser.add_argument('--terrestrial', type=Path, help='Reuse a saved official terrestrial sites ZIP')
+    for kind in AUTH_FILES:
+        if kind != 'fixed':
+            parser.add_argument('--' + kind, type=Path, help='Reuse official ' + kind + ' ZIP')
     parser.add_argument('--leaflet', type=Path, help='Reuse a saved copy of the pinned Leaflet npm tarball')
     cli = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='spectrumatlas-') as working_dir:
@@ -248,7 +281,8 @@ def main():
             path = getattr(cli, kind) or working / filename
             if not getattr(cli, kind):
                 download(BASE + filename, path, maximum=250000000)
-            files, imports[kind] = prepare(kind, path, output, reviewed[kind], previous.get(kind))
+            builder = prepare if kind in ('fixed', 'terrestrial') else prepare_authorization
+            files, imports[kind] = builder(kind, path, output, reviewed[kind], previous.get(kind))
             shards.extend(files)
         leaf = cli.leaflet or working / 'leaflet.tgz'
         if not cli.leaflet:

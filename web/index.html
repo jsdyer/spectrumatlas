@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Find Canadian cell sites by carrier, 4G or 5G technology and structure. Compare towers, rooftops and poles or explore fixed radio authorizations.">
+  <meta name="description" content="Find Canadian cell sites by carrier, 4G or 5G technology and structure. Compare towers, rooftops and poles or explore broadcasting, aeronautical, maritime, fixed, land mobile and satellite radio authorizations.">
   <meta name="theme-color" content="#191432">
   <link rel="icon" href="./spectrum.svg" type="image/svg+xml">
   <title>Spectrum Atlas · Canadian Cell Sites and Radio Licences · CoolCode</title>
   <link rel="stylesheet" href="./leaflet.css">
   <link rel="stylesheet" href="./style.css?v=bands">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs?v=imports"></script>
+  <script type="module" src="./app.mjs?v=authorizations"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
@@ -39,7 +39,7 @@
       <p class="message" id="message" aria-live="polite">Loading the extract manifest…</p>
       <div class="filters">
         <label>Province or territory<select id="province"><option value="AB">Alberta</option><option value="BC" selected>British Columbia</option><option value="MB">Manitoba</option><option value="NB">New Brunswick</option><option value="NL">Newfoundland and Labrador</option><option value="NS">Nova Scotia</option><option value="NT">Northwest Territories</option><option value="NU">Nunavut</option><option value="ON">Ontario</option><option value="PE">Prince Edward Island</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select></label>
-        <label>What to map<select id="kind"><option value="terrestrial">Cell sites and other spectrum sites</option><option value="fixed">Fixed radio authorizations</option></select></label>
+        <label>What to map<select id="kind"><option value="terrestrial">Cell sites and other spectrum sites</option><option value="fixed">Fixed radio authorizations</option><option value="broadcast">Broadcasting (AM, FM, TV)</option><option value="landmobile">Land mobile authorizations</option><option value="aero">Aeronautical authorizations</option><option value="maritime">Maritime authorizations</option><option value="satellite">Satellite earth stations</option></select></label>
         <label>Provider or organization<select id="provider"></select></label>
         <label>Exact licensee on file<select id="holder"></select></label>
       </div>
@@ -60,7 +60,7 @@
       <section id="band-note" hidden aria-label="Linked transmit band">
         <strong id="band-summary"></strong>
         <p><a id="band-explorer" hidden></a></p>
-        <p>Only the reported transmit (TX) centre must fall in this band. The lower edge counts and the upper edge is excluded. Receive frequencies and channel widths do not affect the match. These are mapped ISED terrestrial site records. Several records can share a site. The extract cannot establish live use or coverage.</p>
+        <p>Only the reported transmit (TX) centre must fall in this band. The lower edge counts and the upper edge is excluded. Receive frequencies and channel widths do not affect the match. These are mapped records in the selected ISED source. Source files may overlap; counts must not be added as unique transmitters. Several records can share a site. The extract cannot establish live use or coverage.</p>
         <button type="button" id="clear-band">Clear band and return to TX or RX search</button>
       </section>
 
@@ -113,7 +113,7 @@
     </details>
     <details class="notice"><summary>What can I learn from a frequency?</summary>
       <p>Choose a location. Under the record, the marker places each reported frequency inside its Canadian allocation. TX is what this equipment sends. RX is what it listens for. ISED can list multiple services in one band. The licence record tells you about this particular filing.</p>
-      <p><a href="https://coolcode.ca/spectrum-explorer/?mhz=3550&amp;province=NS#sites">Try 3,550 MHz in Spectrum Explorer</a>. Compare provincial counts, then map the filings around Halifax. Counts cover the whole band and only the terrestrial transmit file. Fixed authorizations and receive-only matches fall outside that count.</p>
+      <p><a href="https://coolcode.ca/spectrum-explorer/?mhz=3550&amp;province=NS#sites">Try 3,550 MHz in Spectrum Explorer</a>. Compare provincial counts, then map the filings around Halifax. Counts cover the whole band and the selected transmit-record source. Receive-only matches fall outside that count.</p>
     </details>
     <details class="notice"><summary>Does a licence tell me who owns the tower or serves my phone?</summary>
       <p>The licensee is the organization named in the federal file. It can use space on someone else’s structure. Multiple networks can share equipment. Your phone may use a different network, and a listed site may have changed since the extract.</p>
@@ -125,6 +125,6 @@
     <p class="notice">Typed search text and custom coordinates stay in this tab. Links include public filters and city presets. When the map background is on, OpenStreetMap receives requests for the area in view.</p>
     <p class="notice">Authorizations and submitted site records describe published technical parameters. Entries may share a site, and coordinates are as reported. This map does not measure reception, coverage, live transmissions, or paths between radios.</p>
   </main>
-  <footer><a href="https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/download-sms-data">ISED Spectrum Management System downloads</a> · <a href="https://ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/tafl_description_ltaf.pdf">Fixed-service field descriptions</a> · Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>. <a href="https://coolcode.ca/report/?tool=spectrumatlas" referrerpolicy="no-referrer">Report an issue</a></footer>
+  <footer><a href="https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/download-sms-data">ISED Spectrum Management System downloads</a> · <a href="https://ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/tafl_description_ltaf.pdf">Radio authorization field descriptions</a> · Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>. <a href="https://coolcode.ca/report/?tool=spectrumatlas" referrerpolicy="no-referrer">Report an issue</a></footer>
 </body>
 </html>

@@ -89,6 +89,20 @@ def run():
                 assert page.input_value('#kind')=='fixed'
                 assert page.locator('#band-note').is_hidden()
                 base=f'http://127.0.0.1:{server.server_port}/'
+                page.goto(base+'?province=NS&lowKHz=535&highKHz=1605&kind=broadcast')
+                page.wait_for_function("document.querySelector('#message').textContent.includes('records in this extract')")
+                broadcast=json.loads((ROOT/'dist'/'broadcast-ns.json').read_text())['rows']
+                expected=sum(r[2] is not None and .535<=r[2]<1.605 for r in broadcast)
+                assert expected>0 and int(page.inner_text('#count').replace(',',''))==expected
+                assert page.input_value('#kind')=='broadcast'
+                assert 'kind=broadcast' in page.url and 'kind=broadcast' in page.locator('#band-explorer').get_attribute('href')
+                page.select_option('#kind','landmobile')
+                page.wait_for_function("document.querySelector('#message').textContent.includes('records in this extract')")
+                assert page.input_value('#minimum')=='535'
+                assert 'kind=landmobile' in page.url
+                page.goto(base+'?region=SK&kind=maritime')
+                page.wait_for_function("document.querySelector('#message').textContent.includes('records in this extract')")
+                assert int(page.inner_text('#count').replace(',',''))==next(s['count'] for s in manifest['shards'] if s['kind']=='maritime' and s['province']=='SK')
                 page.goto(base+'?city=langley#compare')
                 page.wait_for_selector('#providers button')
                 assert 'Langley' in page.inner_text('#summary-area')

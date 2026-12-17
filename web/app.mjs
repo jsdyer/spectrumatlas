@@ -63,7 +63,8 @@ const facets = ['provider','holder','tech','structure','setting','status'];
 let requested = Object.fromEntries(facets.map(key => [key, initial.get(key) || '']));
 const keyOf = row => row[0]+','+row[1];
 const value = (row,i) => index[row[i]] || '';
-const fixedFile = () => active.kind === 'fixed';
+const sourceNames = {terrestrial:'Terrestrial spectrum sites',fixed:'Fixed radio',broadcast:'Broadcasting',landmobile:'Land mobile',aero:'Aeronautical',maritime:'Maritime',satellite:'Satellite earth stations'};
+const fixedFile = () => active.kind !== 'terrestrial';
 const shape = row => describe(structures,value(row,13));
 const technology = row => describe(technologies,value(row,15));
 const direction = row => {
@@ -76,7 +77,7 @@ const direction = row => {
   return ['N','NE','E','SE','S','SW','W','NW'][Math.round(angle/45)%8]+' · '+angle+'° from true north';
 };
 const company = row => providers.get(row[5]);
-const summary = row => fixedFile() ? 'Fixed radio · '+(value(row,10)||'Status unavailable') :
+const summary = row => fixedFile() ? sourceNames[active.kind]+' · '+(value(row,10)||'Status unavailable') :
   [technology(row),shape(row),value(row,12) && describe(settings,value(row,12))].filter(Boolean).join(' · ');
 let page = 0;
 let selection;
@@ -88,8 +89,8 @@ let firstView=true;
 let picking = false;
 let mapQueued = false;
 
-const label = row => index[row[4]] || `${row[0].toFixed(4)}, ${row[1].toFixed(4)}`;
-const frequency = value => value === null ? '' : `${value.toLocaleString('en-CA', {maximumFractionDigits: 6})} MHz`;
+const label = row => (active?.kind==='broadcast' && [index[row[9]],index[row[4]]].filter(Boolean).join(' · ')) || index[row[4]] || `${row[0].toFixed(4)}, ${row[1].toFixed(4)}`;
+const frequency = value => value === null ? '' : value < 2 ? `${(value*1000).toLocaleString('en-CA',{maximumFractionDigits:3})} kHz` : `${value.toLocaleString('en-CA', {maximumFractionDigits: 6})} MHz`;
 const bands = row => [row[2] === null ? '' : 'TX ' + frequency(row[2]), row[3] === null ? '' : 'RX ' + frequency(row[3])].filter(Boolean).join(' · ') || 'Frequency not supplied';
 const csv = value => {
   const text = String(value ?? '');
@@ -167,7 +168,7 @@ function frequencyGuide(province,tx,rx) {
     });
   }
   if(panel.children.length===1)return null;
-  panel.append(make('p','The marker shows the reported frequency within each band. The service names come from Canada’s allocation table. Spectrum Explorer counts terrestrial transmit records across the whole band. Its edition and filters can differ from this map.','muted'));
+  panel.append(make('p','The marker shows the reported frequency within each band. The service names come from Canada’s allocation table. Spectrum Explorer counts the selected source’s mapped transmit records across the whole band. Its edition and filters can differ from this map.','muted'));
   return panel;
 }
 
@@ -180,7 +181,7 @@ function renderDetail() {
     return;
   }
   const [lat, lng, tx, rx, , owner, licence, recordId, category, secondary, status, date] = record;
-  const fixed = active.kind === 'fixed';
+  const fixed = fixedFile();
   const fields = [
     ['Licence holder as filed', index[owner]], ['Licence or authorization number', index[licence]],
     ...(fixed ? [] : [['Radio technology',technology(record)],['Installation',describe(settings,value(record,12))],
@@ -197,7 +198,7 @@ function renderDetail() {
   for (const [key, value] of fields) if (value) list.append(make('dt', key), make('dd', value));
   const source = make('a', 'Official ISED source');
   source.href = manifest.source;
-  detail.replaceChildren(make('h2', label(record)), make('p', `${active.province} · ${fixed ? 'Fixed service' : 'Terrestrial spectrum site'}`, 'meta'), list, source);
+  detail.replaceChildren(make('h2', label(record)), make('p', `${active.province} · ${sourceNames[active.kind]}`, 'meta'), list, source);
   detail.prepend(make('p',company(record)+' · '+summary(record),'eyebrow'));
   const ids=groups.get(keyOf(record)), offset=ids.indexOf(selection);
   const nav=make('div',undefined,'record-nav');
@@ -281,6 +282,7 @@ function updateLink(range) {
     q.set('province',active.province);
     q.set('lowKHz',get('minimum').value);
     q.set('highKHz',get('maximum').value);
+    if(active.kind!=='terrestrial')q.set('kind',active.kind);
   } else {
     q.set('region',active.province);
     q.set('kind',active.kind);
@@ -331,7 +333,7 @@ function setupFilters(){
   options('structure','All structures',entries(values[1],structures),fixed?'':saved.structure);
   options('setting','All settings',entries(values[2],settings),fixed?'':saved.setting);
   for(const k of ['tech','setting','structure','status'])get(k+'-field').hidden=k==='status'?!fixed:fixed;
-  get('scope').textContent=fixed?'Fixed authorizations include radio links between stationary locations. Switch to cell sites for tower types, heights and mobile technology.':
+  get('scope').textContent=fixed?'These are '+sourceNames[active.kind].toLowerCase()+' authorization records. Different source files may overlap; records are not unique transmitters. Switch to spectrum sites for structure and mobile technology filters.':
     'Choose mobile systems for cell equipment, or 5G for newer radios. Provider names group related filings. The exact licensee is the name on the licence. A licence number identifies the authorization.';
 }
 
@@ -356,7 +358,7 @@ function chart(target,counts,key,labels){
 function compare(){
   const fixed=fixedFile();
   get('compare').hidden=false;
-  get('summary-area').textContent=[get('province').selectedOptions[0].textContent,nearby && kilometres(nearby.radius)+' around '+(nearby.label||'the chosen point'),fixed?'Fixed authorizations':'Spectrum sites',active.extractDate].filter(Boolean).join(' · ');
+  get('summary-area').textContent=[get('province').selectedOptions[0].textContent,nearby && kilometres(nearby.radius)+' around '+(nearby.label||'the chosen point'),sourceNames[active.kind],active.extractDate].filter(Boolean).join(' · ');
   get('summary-title').tabIndex=-1;
   get('summary-title').textContent=number(groups.size)+' mapped '+(groups.size===1?'location':'locations')+' · '+number(matches.length)+' radio '+(matches.length===1?'record':'records');
   const applied=get('applied');applied.replaceChildren();
@@ -388,13 +390,13 @@ function configureBand(band) {
   }
   if(bandMode) {
     get('province').value=band.province;
-    get('kind').value='terrestrial';
+    get('kind').value=Object.hasOwn(sourceNames,initial.get('kind'))?initial.get('kind'):'terrestrial';
   }
 }
 
 function filter() {
   updateResultHeading();
-  if (!rows.length) return;
+  if (!active) return;
   page = 0;
   const terms = [...new Set(normalize(get('query').value.trim()).split(/\s+/).filter(Boolean))];
   const min = get('minimum').value === '' ? -Infinity : Number(get('minimum').value);
@@ -403,12 +405,14 @@ function filter() {
   const explanation=get('band-explorer');
   explanation.hidden=!range;
   if(range) {
-    explanation.href=explorerURL(active.province,range.minimum);
+    const url=new URL(explorerURL(active.province,range.minimum));
+    if(active.kind!=='terrestrial')url.searchParams.set('kind',active.kind);
+    explanation.href=url.href;
     explanation.textContent='Explore the allocation at the lower edge ('+frequency(range.minimum)+') in Spectrum Explorer →';
   }
   if(bandMode) {
     get('band-summary').textContent=range
-      ? active.province+' · '+get('minimum').value+' ≤ TX < '+get('maximum').value+' kHz · ISED extract '+active.extractDate
+      ? active.province+' · '+sourceNames[active.kind]+' · '+get('minimum').value+' ≤ TX < '+get('maximum').value+' kHz · ISED extract '+active.extractDate
       : 'Enter two non-negative decimal kHz values with the upper edge above the lower edge.';
   }
   if(bandMode && !range) {
@@ -444,9 +448,9 @@ function showImport(kind) {
   const report = manifest.imports?.[kind];
   get('import-details').hidden = !report;
   if (!report) return;
-  const fixed = kind === 'fixed';
+  const fixed = kind !== 'terrestrial';
   const excluded = report.excludedByReason;
-  const label = fixed ? 'Fixed radio' : 'Terrestrial sites';
+  const label = sourceNames[kind];
   get('import-totals').textContent =
     label + ' · Across Canada, ' + number(report.mappedRows) + ' of ' + number(report.sourceRows)
     + ' records in the ' + report.extractDate + ' file have a place on the map. '
@@ -454,9 +458,7 @@ function showImport(kind) {
     + ' list only a receive frequency. '
     + (report.withoutFrequency ? number(report.withoutFrequency) + ' have no listed frequency.' : '');
   get('import-exclusions').textContent = fixed
-    ? 'Records outside the provincial and territorial lists include ' + number(excluded.US || 0)
-      + ' coded US, ' + number(excluded.IP || 0) + ' coded IP and ' + number(excluded.missingProvince || 0)
-      + ' without a region code.'
+    ? 'Excluded from the map: ' + (Object.entries(excluded).map(([reason,n])=>number(n)+' '+({US:'coded US',IP:'coded IP',CW:'coded CW',missingProvince:'without province',multipleProvinces:'multiple provinces',missingCoordinates:'missing coordinates',outsideMapCoordinates:'outside map bounds'}[reason]||reason)).join('; ')||'none') + '. ' + number(report.recoveredRows) + ' reviewed source repairs.'
     : number(excluded.noStationDetails || 0) + ' records lacked station details. The mapped total includes '
       + number(report.recoveredRows) + ' records recovered by checking misplaced quotation marks in the original file.';
 }
@@ -465,7 +467,7 @@ function matchesManifest(payload, shard) {
   return Array.isArray(payload.index) && Array.isArray(payload.rows)
     && payload.rows.length === shard.count && shard.csvSha256
     && ['kind', 'province', 'count', 'extractDate', 'csvSha256'].every(k => payload.source?.[k] === shard[k])
-    && payload.rows.every(row => Array.isArray(row) && row.length === (shard.kind === 'fixed' ? 12 : 18));
+    && payload.rows.every(row => Array.isArray(row) && row.length === (shard.kind !== 'terrestrial' ? 12 : 18));
 }
 
 async function load() {
@@ -643,7 +645,6 @@ get('province').addEventListener('change', event => {
   load();
 });
 get('kind').addEventListener('change', () => {
-  if(bandMode) configureBand(undefined);
   load();
 });
 get('clear-band').addEventListener('click',()=>{
@@ -700,7 +701,7 @@ try {
   if(band===null)get('kind').value='fixed';
   if(band===undefined){
     if(provinces.includes(initial.get('region')))get('province').value=initial.get('region');
-    if(initial.get('kind')==='fixed')get('kind').value='fixed';
+    if(Object.hasOwn(sourceNames,initial.get('kind')))get('kind').value=initial.get('kind');
     for(const k of ['minimum','maximum'])get(k).value=initial.get(k)||'';
   }
   get('advanced').open=band!==undefined || Boolean(get('minimum').value || get('maximum').value);

@@ -1,7 +1,7 @@
 {
   "id": "spectrumatlas",
   "title": "Spectrum Atlas",
-  "description": "Map Canadian cell sites and fixed radio records by carrier, technology and structure. See where each frequency fits and compare its band in Spectrum Explorer.",
+  "description": "Map Canadian cell sites and AM/FM/TV, fixed, land mobile, aviation, maritime and satellite radio records. Compare frequencies with Spectrum Explorer.",
   "category": "places",
   "tags": [
     "ised",
@@ -22,7 +22,12 @@
     "TELUS",
     "antenna sites",
     "Spectrum Explorer",
-    "frequency allocations"
+    "frequency allocations",
+    "AM radio",
+    "FM radio",
+    "broadcasting",
+    "aeronautical radio",
+    "maritime radio"
   ],
   "icon": "radio-tower",
   "url": "/spectrumatlas/",
@@ -31,7 +36,7 @@
   "access": "browser",
   "data_info": {
     "mode": "snapshot",
-    "detail": "ISED publishes terrestrial site filings and fixed radio authorizations across Canada. One coordinate can have many records. Only the site file reports supporting structures.",
+    "detail": "ISED terrestrial site filings and six separate radio authorization files cover Canada. Sources may overlap; only site filings describe supporting structures.",
     "probes": [
       {
         "url": "https://coolcode.ca/spectrumatlas/manifest.json",
