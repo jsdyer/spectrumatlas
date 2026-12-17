@@ -97,7 +97,72 @@ def compact(row, kind, fields):
         return None
     tx = round(tx, 6) if tx is not None and tx > 0 else None
     rx = round(rx, 6) if rx is not None and rx > 0 else None
-    return province, (round(lat, 6), round(lng, 6), tx, rx, *data)
+    # Spectrum Explorer counts distinct terrestrial coordinate pairs as published.
+    if kind == 'fixed':
+        lat, lng = round(lat, 6), round(lng, 6)
+    return province, (lat, lng, tx, rx, *data)
+
+
+# ISED's field description, columns A–BI. Keep this small reader identical in
+# Spectrum Explorer and Spectrum Atlas so a mapped band uses the same TX rows.
+def recover_site(line, header, width, provinces):
+    """Repair only the observed inner quotes in a fully delimited site record."""
+    line = line.rstrip('\r\n')
+    if (len(header) != 61 or width <= 61 or not line.startswith('"')
+            or not line.endswith('"') or '\n' in line or '\r' in line):
+        return None
+    fields = line[1:-1].split('","')
+    if len(fields) != 61:
+        return None
+    allowed = {'location', 'tx_ant_model_no', 'rx_ant_model_no',
+               'tx_ant_manufacturer', 'rx_ant_manufacturer'}
+    extra = 0
+    for i, value in enumerate(fields):
+        if '"' not in value:
+            continue
+        # A text field can carry an additional opening quote and optionally
+        # a closing one. Every surplus CSV column must be accounted for here.
+        text = value[1:].removesuffix('"')
+        if (header[i] not in allowed or not value.startswith('"')
+                or '"' in text or ',' not in text or not text.strip(' ,')):
+            return None
+        extra += text.count(',')
+        fields[i] = text
+    if 61 + extra != width:
+        return None
+    site = dict(zip(header, fields))
+    try:
+        if (site['province_code'].strip() not in provinces
+                or not site['record_id'].strip()
+                or not 40 <= float(site['latitude']) <= 84
+                or not -142 <= float(site['longitude']) <= -50
+                or not 0 < float(site['tx_frequency']) < 300000):
+            return None
+        date.fromisoformat(site['date_last_changed'].strip())
+    except (KeyError, ValueError):
+        return None
+    return fields
+
+
+def site_rows(source, header, provinces, stats):
+    """Keep normal CSV parsing, including valid multiline fields."""
+    if len(set(header)) != len(header):
+        raise ValueError('Duplicate terrestrial column name')
+    line = ''
+    def tracked():
+        nonlocal line
+        for line in source:
+            yield line
+    reader = csv.reader(tracked())
+    previous = 0
+    for row in reader:
+        if len(row) != len(header) and reader.line_num == previous + 1:
+            restored = recover_site(line, header, len(row), provinces)
+            if restored is not None:
+                row = restored
+                stats['recovered_width'] = stats.get('recovered_width', 0) + 1
+        previous = reader.line_num
+        yield row
 
 
 def prepare(kind, path, output):
@@ -105,6 +170,7 @@ def prepare(kind, path, output):
     streams = {key: tempfile.TemporaryFile(mode='w+', encoding='utf-8') for key in PROVINCES}
     dictionaries = {key: {'': 0} for key in PROVINCES}
     malformed = 0
+    stats = {}
     with zipfile.ZipFile(path) as archive:
         members = [item for item in archive.infolist() if item.filename.lower().endswith('.csv')]
         if len(members) != 1 or not 100000 <= members[0].file_size <= 3000000000:
@@ -116,6 +182,9 @@ def prepare(kind, path, output):
             fields = {}
             if kind == 'terrestrial':
                 header = next(read)
+                if len(header) != 61:
+                    raise ValueError('Review terrestrial file schema')
+                read = site_rows(text, header, PROVINCES, stats)
                 fields = {key: header.index(key) for key in SITE_FIELDS}
             else:
                 # The fixed service CSV is headerless. Indexes follow the ISED guide.
@@ -140,6 +209,14 @@ def prepare(kind, path, output):
                     streams[province].write(',')
                 streams[province].write(json.dumps((*values[:4], *indexes), separators=(',', ':')))
                 counts[province] += 1
+    if kind == 'terrestrial':
+        print('Terrestrial rows recovered from inner quotes:', stats.get('recovered_width', 0))
+        # More than 2.2 million mapped rows in the December 2026 edition.
+        # Manually review large losses instead of replacing all regional files.
+        if sum(counts.values()) < 1_980_000:
+            raise ValueError('Review a large drop in mapped terrestrial records')
+        if malformed > sum(counts.values()) * .01:
+            raise ValueError('Review unusually high terrestrial width rejections')
     if malformed:
         print(f'{kind}: skipped {malformed:,} records that did not match the documented width')
     shards = []
