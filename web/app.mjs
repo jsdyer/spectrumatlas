@@ -440,6 +440,34 @@ function filter() {
   queueMap();
 }
 
+function showImport(kind) {
+  const report = manifest.imports?.[kind];
+  get('import-details').hidden = !report;
+  if (!report) return;
+  const fixed = kind === 'fixed';
+  const excluded = report.excludedByReason;
+  const label = fixed ? 'Fixed radio' : 'Terrestrial sites';
+  get('import-totals').textContent =
+    label + ' · Across Canada, ' + number(report.mappedRows) + ' of ' + number(report.sourceRows)
+    + ' records in the ' + report.extractDate + ' file have a place on the map. '
+    + number(report.withTx) + ' include a transmit frequency and ' + number(report.receiveOnly)
+    + ' list only a receive frequency. '
+    + (report.withoutFrequency ? number(report.withoutFrequency) + ' have no listed frequency.' : '');
+  get('import-exclusions').textContent = fixed
+    ? 'Records outside the provincial and territorial lists include ' + number(excluded.US || 0)
+      + ' coded US, ' + number(excluded.IP || 0) + ' coded IP and ' + number(excluded.missingProvince || 0)
+      + ' without a region code.'
+    : number(excluded.noStationDetails || 0) + ' records lacked station details. The mapped total includes '
+      + number(report.recoveredRows) + ' records recovered by checking misplaced quotation marks in the original file.';
+}
+
+function matchesManifest(payload, shard) {
+  return Array.isArray(payload.index) && Array.isArray(payload.rows)
+    && payload.rows.length === shard.count && shard.csvSha256
+    && ['kind', 'province', 'count', 'extractDate', 'csvSha256'].every(k => payload.source?.[k] === shard[k])
+    && payload.rows.every(row => Array.isArray(row) && row.length === (shard.kind === 'fixed' ? 12 : 18));
+}
+
 async function load() {
   controller?.abort();
   const attempt = new AbortController();
@@ -468,6 +496,7 @@ async function load() {
   if (!nearby) map.setView(...regionalView[province]);
   queueMap();
   updateResultHeading();
+  showImport(kind);
   get('source-date').textContent = `ISED · extract archive ${active.extractDate} · built ${manifest.built}`;
   if(bandMode) {
     get('band-explorer').hidden=true;
@@ -476,13 +505,19 @@ async function load() {
   }
   get('message').textContent = `Loading ${number(active.count)} records for ${province}…`;
   try {
-    const response = await fetch('./' + active.file+'?v=sites-'+manifest.built, {signal: attempt.signal});
+    const response = await fetch('./' + active.file + '?v=' + active.csvSha256, {signal: attempt.signal});
     if (!response.ok) throw Error('Extract file could not be loaded');
     const payload = await response.json();
     if (attempt !== controller) return;
+    if (!matchesManifest(payload, active)) {
+      get('message').textContent = 'The regional file does not match this edition. Reload to check for an update.';
+      get('count').textContent = '—';
+      get('page').textContent = 'File unavailable';
+      if (bandMode) get('band-summary').textContent = 'No verified records to compare.';
+      return;
+    }
     rows = payload.rows;
     index = payload.index;
-    if(!fixedFile() && rows[0]?.length!==18)throw Error('Reload the newer site fields');
     setupFilters();
     for(const k of facets)get(k).disabled=false;
     filter();

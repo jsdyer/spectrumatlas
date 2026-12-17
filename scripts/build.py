@@ -1,5 +1,7 @@
 """Build province-split ISED Spectrum Atlas datasets and a vendored map engine."""
 import argparse
+from contextlib import ExitStack
+from collections import Counter
 import csv
 from datetime import date
 import hashlib
@@ -8,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import shutil
+import re
 import tarfile
 import tempfile
 from urllib.request import Request, urlopen
@@ -15,8 +18,12 @@ import zipfile
 
 if __package__:
     from .examples import publish
+    from .site_rows import NUMBER, site_rows
+    from .accounting import REVIEWED, compare, latest_imports, verify_output
 else:
     from examples import publish
+    from site_rows import NUMBER, site_rows
+    from accounting import REVIEWED, compare, latest_imports, verify_output
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = 'https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/download-sms-data'
@@ -68,7 +75,7 @@ def compact(row, kind, fields):
         get = lambda field: row[fields[field]].strip()
         province = get('province_code')
         if province not in PROVINCES:
-            return None
+            raise ValueError('Unknown province')
         lat, lng = real_number(get('latitude')), real_number(get('longitude'))
         tx, rx = real_number(get('tx_frequency')), real_number(get('rx_frequency'))
         category = ' · '.join(s for s in (get('licence_category*'), get('technology')) if s)
@@ -82,19 +89,21 @@ def compact(row, kind, fields):
         get = lambda field: row[FIXED_FIELDS[field]].strip()
         province = get('province')
         if province not in PROVINCES:
-            return None
+            raise ValueError('Unknown province')
         lat, lng = real_number(get('latitude')), real_number(get('longitude'))
         frequency = real_number(get('frequency'))
         function = get('function').upper()
         if function not in ('TX', 'RX'):
-            return None
+            raise ValueError('Invalid TAFL station function')
         tx, rx = (frequency, None) if function == 'TX' else (None, frequency)
         raw_status = get('status')
         status = STATUS.get(raw_status, raw_status)
         data = (get('location'), get('holder'), get('authorization'), get('record'),
                 get('class'), get('callsign'), status, get('date'))
-    if lat is None or lng is None or not (40 <= lat <= 84 and -142 <= lng <= -50):
-        return None
+    # ISED files fixed equipment east of Newfoundland, including offshore platforms.
+    eastern_limit = -45 if kind == 'fixed' and province == 'NL' else -50
+    if lat is None or lng is None or not (40 <= lat <= 84 and -142 <= lng <= eastern_limit):
+        raise ValueError('Review unexpected station coordinates')
     tx = round(tx, 6) if tx is not None and tx > 0 else None
     rx = round(rx, 6) if rx is not None and rx > 0 else None
     # Spectrum Explorer counts distinct terrestrial coordinate pairs as published.
@@ -103,138 +112,108 @@ def compact(row, kind, fields):
     return province, (lat, lng, tx, rx, *data)
 
 
-# ISED's field description, columns A–BI. Keep this small reader identical in
-# Spectrum Explorer and Spectrum Atlas so a mapped band uses the same TX rows.
-def recover_site(line, header, width, provinces):
-    """Repair only the observed inner quotes in a fully delimited site record."""
-    line = line.rstrip('\r\n')
-    if (len(header) != 61 or width <= 61 or not line.startswith('"')
-            or not line.endswith('"') or '\n' in line or '\r' in line):
-        return None
-    fields = line[1:-1].split('","')
-    if len(fields) != 61:
-        return None
-    allowed = {'location', 'tx_ant_model_no', 'rx_ant_model_no',
-               'tx_ant_manufacturer', 'rx_ant_manufacturer'}
-    extra = 0
-    for i, value in enumerate(fields):
-        if '"' not in value:
-            continue
-        # A text field can carry an additional opening quote and optionally
-        # a closing one. Every surplus CSV column must be accounted for here.
-        text = value[1:].removesuffix('"')
-        if (header[i] not in allowed or not value.startswith('"')
-                or '"' in text or ',' not in text or not text.strip(' ,')):
-            return None
-        extra += text.count(',')
-        fields[i] = text
-    if 61 + extra != width:
-        return None
-    site = dict(zip(header, fields))
-    try:
-        if (site['province_code'].strip() not in provinces
-                or not site['record_id'].strip()
-                or not 40 <= float(site['latitude']) <= 84
-                or not -142 <= float(site['longitude']) <= -50
-                or not 0 < float(site['tx_frequency']) < 300000):
-            return None
-        date.fromisoformat(site['date_last_changed'].strip())
-    except (KeyError, ValueError):
-        return None
-    return fields
-
-
-def site_rows(source, header, provinces, stats):
-    """Keep normal CSV parsing, including valid multiline fields."""
-    if len(set(header)) != len(header):
-        raise ValueError('Duplicate terrestrial column name')
-    line = ''
-    def tracked():
-        nonlocal line
-        for line in source:
-            yield line
-    reader = csv.reader(tracked())
-    previous = 0
+def fixed_rows(source, stats):
+    """Headerless TAFL records. Check landmarks on every line, including exclusions."""
+    stats.update(source_rows=0, recovered_width=0)
+    reader = csv.reader(source, strict=True)
     for row in reader:
-        if len(row) != len(header) and reader.line_num == previous + 1:
-            restored = recover_site(line, header, len(row), provinces)
-            if restored is not None:
-                row = restored
-                stats['recovered_width'] = stats.get('recovered_width', 0) + 1
-        previous = reader.line_num
+        if len(row) != 61:
+            raise ValueError(f'Review TAFL column count at line {reader.line_num}')
+        get = lambda k: row[FIXED_FIELDS[k]].strip()
+        try:
+            date.fromisoformat(get('date'))
+        except ValueError:
+            raise ValueError(f'Invalid TAFL date at line {reader.line_num}') from None
+        if (get('function') not in ('TX', 'RX')
+                or get('class') not in ('FX', 'MO')
+                or not get('record').isascii() or not get('record').isdecimal()
+                or not re.fullmatch(r'[0-9]+-[0-9]+', get('authorization'))
+                or not NUMBER.fullmatch(get('frequency'))
+                or not 0 <= float(get('frequency')) < 300000
+                or any(not NUMBER.fullmatch(get(k)) or real_number(get(k)) is None
+                       for k in ('latitude', 'longitude'))):
+            raise ValueError(f'Review TAFL fields at line {reader.line_num}')
+        stats['source_rows'] += 1
         yield row
 
 
-def prepare(kind, path, output):
+def prepare(kind, path, output, reviewed, previous):
     counts = dict.fromkeys(PROVINCES, 0)
-    streams = {key: tempfile.TemporaryFile(mode='w+', encoding='utf-8') for key in PROVINCES}
-    dictionaries = {key: {'': 0} for key in PROVINCES}
-    malformed = 0
+    tables = {key: {'': 0} for key in PROVINCES}
     stats = {}
-    with zipfile.ZipFile(path) as archive:
+    excluded = Counter()
+    frequencies = Counter()
+    with ExitStack() as stack:
+        streams = {p: stack.enter_context(tempfile.TemporaryFile(mode='w+', encoding='utf-8'))
+                   for p in PROVINCES}
+        archive = stack.enter_context(zipfile.ZipFile(path))
         members = [item for item in archive.infolist() if item.filename.lower().endswith('.csv')]
-        if len(members) != 1 or not 100000 <= members[0].file_size <= 3000000000:
+        if (len(members) != 1 or members[0].filename != EXTRACTS[kind][:-4] + '.csv'
+                or not 100000 <= members[0].file_size <= 3000000000):
             raise ValueError('Unexpected ISED ZIP archive contents')
         member = members[0]
         extract_date = date(*member.date_time[:3]).isoformat()
-        with io.TextIOWrapper(archive.open(member), encoding='utf-8-sig', errors='replace', newline='') as text:
-            read = csv.reader(text)
+        with archive.open(member) as source:
+            digest = hashlib.file_digest(source, 'sha256').hexdigest()
+        with io.TextIOWrapper(archive.open(member), encoding='utf-8-sig', newline='') as text:
             fields = {}
             if kind == 'terrestrial':
-                header = next(read)
-                if len(header) != 61:
-                    raise ValueError('Review terrestrial file schema')
+                header = next(csv.reader(text, strict=True), [])
                 read = site_rows(text, header, PROVINCES, stats)
                 fields = {key: header.index(key) for key in SITE_FIELDS}
             else:
-                # The fixed service CSV is headerless. Indexes follow the ISED guide.
-                import itertools
-                first = next(read)
-                if len(first) != 61 or first[0] not in ('TX', 'RX'):
-                    raise ValueError('Fixed service CSV shape does not match the TAFL field description')
-                read = itertools.chain([first], read)
+                read = fixed_rows(text, stats)
             for row in read:
-                if not row:
-                    continue
-                if len(row) != 61:
-                    malformed += 1
-                    continue
-                parsed = compact(row, kind, fields)
-                if not parsed:
-                    continue
-                province, values = parsed
-                table = dictionaries[province]
+                if kind == 'terrestrial':
+                    # The validated reader permits an empty region only for a
+                    # declared #N/A record without any station detail.
+                    if not row[fields['province_code']].strip():
+                        excluded['noStationDetails'] += 1
+                        continue
+                else:
+                    region = row[FIXED_FIELDS['province']].strip()
+                    if region in ('', 'US', 'IP'):
+                        excluded[region or 'missingProvince'] += 1
+                        continue
+                try:
+                    province, values = compact(row, kind, fields)
+                except ValueError as error:
+                    raise ValueError(f"{kind} record {stats['source_rows']}: {error}") from error
+                frequencies['withTx' if values[2] else 'receiveOnly' if values[3] else 'withoutFrequency'] += 1
+                table = tables[province]
                 indexes = [table.setdefault(value, len(table)) for value in values[4:]]
                 if counts[province]:
                     streams[province].write(',')
                 streams[province].write(json.dumps((*values[:4], *indexes), separators=(',', ':')))
                 counts[province] += 1
-    if kind == 'terrestrial':
-        print('Terrestrial rows recovered from inner quotes:', stats.get('recovered_width', 0))
-        # More than 2.2 million mapped rows in the December 2026 edition.
-        # Manually review large losses instead of replacing all regional files.
-        if sum(counts.values()) < 1_980_000:
-            raise ValueError('Review a large drop in mapped terrestrial records')
-        if malformed > sum(counts.values()) * .01:
-            raise ValueError('Review unusually high terrestrial width rejections')
-    if malformed:
-        print(f'{kind}: skipped {malformed:,} records that did not match the documented width')
-    shards = []
-    for province in PROVINCES:
-        if not counts[province]:
-            raise ValueError(f'No {kind} records mapped in {province}')
-        filename = f'{kind}-{province.lower()}.json'
-        stats = {'kind': kind, 'province': province, 'file': filename, 'count': counts[province], 'extractDate': extract_date}
-        with streams[province] as spool, (output / filename).open('w', encoding='utf-8') as target:
-            target.write('{"index":')
-            json.dump(list(dictionaries.pop(province)), target, ensure_ascii=False, separators=(',', ':'))
-            target.write(',"rows":[')
-            spool.seek(0)
-            shutil.copyfileobj(spool, target)
-            target.write(']}')
-        shards.append(stats)
-        print(f'{filename}: {stats["count"]:,} rows · {((output / filename).stat().st_size / 1048576):.1f} MiB')
-    return shards
+        report = dict(file=member.filename, extractDate=extract_date, csvSha256=digest,
+                      sourceRows=stats['source_rows'], excludedByReason=dict(excluded),
+                      recoveredRows=stats['recovered_width'], mappedRows=sum(counts.values()),
+                      withTx=frequencies['withTx'], receiveOnly=frequencies['receiveOnly'],
+                      withoutFrequency=frequencies['withoutFrequency'], regions=counts)
+        print(json.dumps(report, sort_keys=True))
+        if not all(counts.values()):
+            raise ValueError(f'Missing {kind} region')
+        compare(kind, report, reviewed, previous)
+        shards = []
+        for province in PROVINCES:
+            filename = f'{kind}-{province.lower()}.json'
+            info = dict(kind=kind, province=province, file=filename, count=counts[province],
+                        extractDate=extract_date, csvSha256=digest)
+            spool = streams[province]
+            with (output / filename).open('w', encoding='utf-8') as target:
+                target.write('{"source":')
+                json.dump(info, target, separators=(',', ':'))
+                target.write(',"index":')
+                json.dump(list(tables.pop(province)), target, ensure_ascii=False, separators=(',', ':'))
+                target.write(',"rows":[')
+                spool.seek(0)
+                shutil.copyfileobj(spool, target)
+                target.write(']}')
+            shards.append(info)
+            print(f'{filename}: {counts[province]:,} rows · {((output / filename).stat().st_size / 1048576):.1f} MiB')
+    verify_output(output, shards, report)
+    return shards, report
 
 
 def map_engine(path, output):
@@ -262,19 +241,22 @@ def main():
         working = Path(working_dir)
         output = working / 'dist'
         shutil.copytree(ROOT / 'web', output)
-        shards = []
+        shards, imports = [], {}
+        reviewed = json.loads(REVIEWED.read_text(encoding='utf-8'))
+        previous = {} if cli.fixed and cli.terrestrial else latest_imports()
         for kind, filename in EXTRACTS.items():
             path = getattr(cli, kind) or working / filename
             if not getattr(cli, kind):
                 download(BASE + filename, path, maximum=250000000)
-            shards.extend(prepare(kind, path, output))
+            files, imports[kind] = prepare(kind, path, output, reviewed[kind], previous.get(kind))
+            shards.extend(files)
         leaf = cli.leaflet or working / 'leaflet.tgz'
         if not cli.leaflet:
             download(LEAFLET, leaf, maximum=2000000)
         map_engine(leaf, output)
         publish(output, shards, SOURCE)
         (output / 'manifest.json').write_text(
-            json.dumps({'built': date.today().isoformat(), 'source': SOURCE, 'shards': shards}, separators=(',', ':')),
+            json.dumps({'built': date.today().isoformat(), 'source': SOURCE, 'imports': imports, 'shards': shards}, separators=(',', ':')),
             encoding='utf-8',
         )
         (output / '.nojekyll').touch()

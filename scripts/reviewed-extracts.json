@@ -1,0 +1,54 @@
+{
+  "fixed": {
+    "csvSha256": "cd7b90ec961c9214db2f4469b1ea6835f21d37a9ea46eb0b59fc7fa5c4200fcf",
+    "excludedByReason": {
+      "IP": 6,
+      "US": 104,
+      "missingProvince": 18
+    },
+    "extractDate": "2026-11-30",
+    "mappedRows": 109678,
+    "regions": {
+      "AB": 26339,
+      "BC": 17408,
+      "MB": 6457,
+      "NB": 2038,
+      "NL": 1608,
+      "NS": 2152,
+      "NT": 538,
+      "NU": 8,
+      "ON": 36785,
+      "PE": 454,
+      "QC": 11244,
+      "SK": 4323,
+      "YT": 324
+    },
+    "sourceRows": 109806,
+    "withTx": 54889
+  },
+  "terrestrial": {
+    "csvSha256": "7a08d4812a2a06953daf5d550af1dfa5e6d3d304573887cc9ff8d6e0eb616c9a",
+    "excludedByReason": {
+      "noStationDetails": 36
+    },
+    "extractDate": "2026-12-01",
+    "mappedRows": 2202431,
+    "regions": {
+      "AB": 206612,
+      "BC": 206133,
+      "MB": 98857,
+      "NB": 52137,
+      "NL": 26685,
+      "NS": 76657,
+      "NT": 2725,
+      "NU": 2250,
+      "ON": 1039875,
+      "PE": 13107,
+      "QC": 400325,
+      "SK": 74325,
+      "YT": 2743
+    },
+    "sourceRows": 2202467,
+    "withTx": 2202317
+  }
+}

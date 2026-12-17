@@ -132,6 +132,24 @@ def run():
                 assert 'Bell' in page.inner_text('#detail')
                 page.set_viewport_size({'width':320,'height':740})
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.goto(base+'?region=NL&kind=fixed')
+                page.wait_for_selector('#results button')
+                page.click('#import-details summary')
+                assert 'Fixed radio' in page.inner_text('#import-totals')
+                assert 'coded US' in page.inner_text('#import-exclusions')
+                # An earlier edition or partial but valid JSON must not replace
+                # the last selection with plausible results under the new label.
+                data = json.loads((ROOT/'dist'/'fixed-nu.json').read_text())
+                for damaged in [dict(data, rows=data['rows'][:-1]),
+                                dict(data, source=dict(data['source'], province='NL'))]:
+                    page.route('**/fixed-nu.json*', lambda route: route.fulfill(json=damaged))
+                    page.select_option('#province','NU')
+                    page.wait_for_function("document.querySelector('#message').textContent.includes('does not match')")
+                    assert page.locator('#results li').count() == 0
+                    assert page.locator('#export').is_disabled()
+                    page.unroute('**/fixed-nu.json*')
+                    page.select_option('#province','NL')
+                    page.wait_for_selector('#results button')
                 page.goto(base+'examples/halifax/')
                 assert 'Bell' in page.inner_text('main')
                 assert page.locator('link[rel=icon]').get_attribute('href') == '../../spectrum.svg'

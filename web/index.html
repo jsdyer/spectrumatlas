@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="./leaflet.css">
   <link rel="stylesheet" href="./style.css?v=bands">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs?v=bands"></script>
+  <script type="module" src="./app.mjs?v=imports"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
@@ -106,6 +106,11 @@
         <article tabindex="-1" id="detail" class="panel detail" aria-label="Record details"><p class="muted">Select a result to inspect its frequencies and coordinates.</p></article>
       </div>
     </div>
+    <details class="notice" id="import-details" hidden><summary>How many ISED records made it onto the map?</summary>
+      <p id="import-totals"></p>
+      <p id="import-exclusions"></p>
+      <p>One location can have many licences and frequencies. Each regional file is checked against the published totals before search and export. <a href="./manifest.json">View import totals by region (JSON)</a></p>
+    </details>
     <details class="notice"><summary>What can I learn from a frequency?</summary>
       <p>Choose a location. Under the record, the marker places each reported frequency inside its Canadian allocation. TX is what this equipment sends. RX is what it listens for. ISED can list multiple services in one band. The licence record tells you about this particular filing.</p>
       <p><a href="https://coolcode.ca/spectrum-explorer/?mhz=3550&amp;province=NS#sites">Try 3,550 MHz in Spectrum Explorer</a>. Compare provincial counts, then map the filings around Halifax. Counts cover the whole band and only the terrestrial transmit file. Fixed authorizations and receive-only matches fall outside that count.</p>

@@ -1,5 +1,5 @@
 import io
-from scripts.build import site_rows
+from scripts.site_rows import SITE_HEADER, site_rows
 import unittest
 from scripts.examples import counts
 from scripts.build import compact, SITE_FIELDS
@@ -36,12 +36,7 @@ class Examples(unittest.TestCase):
 
 class SiteRowsTests(unittest.TestCase):
     def setUp(self):
-        self.header = ['column' + str(i) for i in range(61)]
-        self.header[12] = 'location'
-        self.header[17:20] = ['province_code', 'latitude', 'longitude']
-        self.header[23:26] = ['date_last_changed', 'record_id', 'tx_frequency']
-        self.header[41:45] = ['tx_ant_model_no', 'rx_ant_model_no',
-                              'tx_ant_manufacturer', 'rx_ant_manufacturer']
+        self.header = SITE_HEADER.copy()
         self.fields = [''] * 61
         self.fields[12] = 'Street, Town'
         self.fields[17:20] = ['BC', '49.1', '-122.8']
@@ -80,9 +75,10 @@ class SiteRowsTests(unittest.TestCase):
             fields = self.fields.copy()
             fields[12] = '"Street, Town"'
             fields[index] = value
-            with self.subTest(index=index):
-                self.assertNotEqual(len(self.read(fields, 0)), 61)
-        self.assertNotEqual(len(self.read(self.fields + ['extra'], 0)), 61)
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                self.read(fields, 0)
+        with self.assertRaises(ValueError):
+            self.read(self.fields + ['extra'], 0)
 
     def test_duplicate_columns_cannot_identify_an_assignment(self):
         with self.assertRaises(ValueError):
