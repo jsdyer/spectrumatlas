@@ -18,11 +18,13 @@ import zipfile
 
 if __package__:
     from .examples import publish
+    from .editions import publish_changes
     from .authorization_data import FILES as AUTH_FILES, read_archive
     from .site_rows import NUMBER, site_rows
     from .accounting import REVIEWED, compare, latest_imports, verify_output
 else:
     from examples import publish
+    from editions import publish_changes
     from authorization_data import FILES as AUTH_FILES, read_archive
     from site_rows import NUMBER, site_rows
     from accounting import REVIEWED, compare, latest_imports, verify_output
@@ -289,8 +291,9 @@ def main():
             download(LEAFLET, leaf, maximum=2000000)
         map_engine(leaf, output)
         publish(output, shards, SOURCE)
+        changes = publish_changes(output, imports['terrestrial'])
         (output / 'manifest.json').write_text(
-            json.dumps({'built': date.today().isoformat(), 'source': SOURCE, 'imports': imports, 'shards': shards}, separators=(',', ':')),
+            json.dumps({'built': date.today().isoformat(), 'source': SOURCE, 'imports': imports, 'shards': shards, 'changes': changes}, separators=(',', ':')),
             encoding='utf-8',
         )
         (output / '.nojekyll').touch()

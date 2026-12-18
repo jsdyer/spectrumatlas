@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Find Canadian cell sites by carrier, 4G or 5G technology and structure. Compare towers, rooftops and poles or explore broadcasting, aeronautical, maritime, fixed, land mobile and satellite radio authorizations.">
+  <meta name="description" content="Find Canadian cell sites by carrier, 4G or 5G technology and structure. Compare two ISED editions near you or explore broadcasting, aeronautical, maritime, fixed, land mobile and satellite radio authorizations.">
   <meta name="theme-color" content="#191432">
   <link rel="icon" href="./spectrum.svg" type="image/svg+xml">
   <title>Spectrum Atlas · Canadian Cell Sites and Radio Licences · CoolCode</title>
   <link rel="stylesheet" href="./leaflet.css">
-  <link rel="stylesheet" href="./style.css?v=bands">
+  <link rel="stylesheet" href="./style.css?v=editions">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs?v=authorizations"></script>
+  <script type="module" src="./app.mjs?v=editions"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
@@ -28,13 +28,14 @@
       <a href="?city=halifax&amp;provider=Bell#compare">Bell around Halifax</a>
       <a href="?city=qc&amp;provider=Vid%C3%A9otron#compare">Vidéotron in Montréal</a>
       <a href="?province=NS&amp;lowKHz=3500000&amp;highKHz=3650000&amp;city=halifax&amp;km=25#compare">Who uses the 3500 MHz band near Halifax?</a>
+      <a href="?province=NS&amp;lowKHz=3500000&amp;highKHz=3650000&amp;city=halifax&amp;km=25#changes">What changed near Halifax at 3,500 MHz?</a>
       <a href="?city=on&amp;tech=5G&amp;structure=R#compare">Toronto rooftop and building 5G</a>
     </nav>
     <fieldset class="controls" id="controls" disabled>
       <div class="start-area">
         <label>Find records near a city<select id="nearby-city"><option value="">Choose a city</option><optgroup label="Alberta"><option value="ab">Edmonton</option></optgroup><optgroup label="Manitoba"><option value="mb">Winnipeg</option></optgroup><optgroup label="New Brunswick"><option value="nb">Fredericton</option></optgroup><optgroup label="Newfoundland and Labrador"><option value="nl">St. John’s</option></optgroup><optgroup label="Northwest Territories"><option value="nt">Yellowknife</option></optgroup><optgroup label="Nunavut"><option value="nu">Iqaluit</option></optgroup><optgroup label="Ontario"><option value="on">Toronto</option></optgroup><optgroup label="Prince Edward Island"><option value="pe">Charlottetown</option></optgroup><optgroup label="Quebec"><option value="qc">Montréal</option></optgroup><optgroup label="Saskatchewan"><option value="sk">Regina</option></optgroup><optgroup label="Yukon"><option value="yt">Whitehorse</option></optgroup><optgroup label="British Columbia"><option value="vancouver">Vancouver</option><option value="langley">Langley</option><option value="victoria">Victoria</option><option value="kelowna">Kelowna</option></optgroup><optgroup label="Nova Scotia"><option value="halifax">Halifax</option><option value="sydney">Sydney</option><option value="yarmouth">Yarmouth</option></optgroup></select></label>
         <label>Radius (km)<input id="nearby-radius" type="number" min="0.1" max="1000" step="any" value="25"></label>
-        <a href="#compare">Compare locations ↓</a><a href="#results-label">View matching records ↓</a><a href="#map-label">Map ↓</a>
+        <a href="#compare">Compare locations ↓</a><a id="changes-jump" href="#changes" hidden>Compare editions ↓</a><a href="#results-label">View matching records ↓</a><a href="#map-label">Map ↓</a>
       </div>
       <p class="message" id="message" aria-live="polite">Loading the extract manifest…</p>
       <div class="filters">
@@ -80,6 +81,26 @@
         <label class="toggle"><input id="basemap" type="checkbox" checked> OpenStreetMap background</label>
       </div>
     </fieldset>
+    <details id="changes" class="panel summary" hidden>
+      <summary>What changed here? <span id="change-editions"></span></summary>
+      <p id="change-status" role="status"></p>
+      <button type="button" id="change-retry" hidden>Retry comparison</button>
+      <div id="change-body" hidden>
+        <p id="change-scope" class="eyebrow"></p>
+        <h2 id="change-title"></h2>
+        <div id="change-filters" role="group" aria-label="Choose a change to inspect"></div>
+        <p class="muted">Each group shares a province or territory, licence number and record ID. Multiple radio rows can belong to one group. A new or absent ID can reflect a refiling. These counts cannot date construction, removal or service changes.</p>
+        <div class="actions"><a id="change-band" referrerpolicy="no-referrer" hidden></a><a id="change-share" hidden>Link to this comparison</a><a href="#controls">Adjust filters ↑</a></div>
+        <div id="change-page" role="status" tabindex="-1"></div>
+        <div id="change-list"></div>
+        <div id="change-nav" class="actions"><button id="change-prev" type="button">Previous</button><button id="change-next" type="button">Next</button></div>
+        <details class="comparison-notes"><summary>How are the two files compared?</summary>
+          <p>We compare the <a href="https://github.com/jsdyer/spectrumatlas/blob/main/retained/source.json">archived ISED terrestrial extract</a> with the <a href="./manifest.json">current map edition</a>. The dates come from the files inside ISED’s ZIP archives. They are separate from the last-change dates on individual rows.</p>
+          <p>We match the full regional files before filtering. A group appears if at least one row in either edition meets all your filters. Open a group to see both editions, including values that now fall outside the search. Coordinate differences may reflect corrections, rounding or reused IDs.</p>
+          <p>We check the fields shown here, including repeated rows and reported dates. Row order does not matter. A group may change only in how often the same information appears. Exact rows can be downloaded for each group. The regular map and its main export still show only the later edition.</p>
+        </details>
+      </div>
+    </details>
     <section id="compare" class="panel summary" aria-labelledby="summary-title" hidden>
       <p class="eyebrow" id="summary-area"></p><h2 id="summary-title"></h2>
       <div class="actions" id="applied"></div>
@@ -101,6 +122,7 @@
         <section class="panel" aria-labelledby="map-label">
           <div class="panel-head"><h2 id="map-label">Mapped coordinates</h2><div class="map-actions"><span id="map-count" class="meta">Zoom to inspect sites</span><button type="button" id="pick-centre" aria-pressed="false" aria-controls="map" disabled>Pick search centre</button></div></div>
           <p id="map-instruction" class="map-instruction meta" role="status" hidden>Click a place on the map to set the search centre.</p>
+          <div id="position-key" hidden></div>
           <div id="map" aria-label="Map of recorded radio sites"></div>
         </section>
         <article tabindex="-1" id="detail" class="panel detail" aria-label="Record details"><p class="muted">Select a result to inspect its frequencies and coordinates.</p></article>

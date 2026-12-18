@@ -1,7 +1,7 @@
 {
   "id": "spectrumatlas",
   "title": "Spectrum Atlas",
-  "description": "Map Canadian cell sites and AM/FM/TV, fixed, land mobile, aviation, maritime and satellite radio records. Compare frequencies with Spectrum Explorer.",
+  "description": "Compare ISED cell site filings near you across two editions. Map Canadian radio authorizations and follow a frequency to Spectrum Explorer.",
   "category": "places",
   "tags": [
     "ised",
@@ -27,7 +27,10 @@
     "FM radio",
     "broadcasting",
     "aeronautical radio",
-    "maritime radio"
+    "maritime radio",
+    "ISED editions",
+    "nearby changes",
+    "historical cell sites"
   ],
   "icon": "radio-tower",
   "url": "/spectrumatlas/",

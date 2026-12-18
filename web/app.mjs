@@ -1,4 +1,6 @@
-import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, techMatches, positionGroups, positionCounts, allocationAt, explorerURL} from './search.mjs?v=bands';
+import {rowPredicate} from './history.mjs';
+import {comparison} from './comparison.mjs';
+import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, positionGroups, positionCounts, allocationAt, explorerURL} from './search.mjs?v=bands';
 
 const get = name => document.getElementById(name);
 const make = (tag, text, css = '') => {
@@ -96,6 +98,40 @@ const csv = value => {
   const text = String(value ?? '');
   return '"' + (/^[\t\r\n]|^\s*[=+@-]/.test(text) && typeof value !== 'number' ? "'" + text : text).replace(/"/g, '""') + '"';
 };
+
+const filedPositions=L.layerGroup().addTo(map);
+function resetMap() {
+  filedPositions.clearLayers();
+  get('position-key').hidden=true;
+}
+function locate(sides, dates, id) {
+  resetMap();
+  setPicking(false);
+  const points = [];
+  const key = get('position-key');
+  key.replaceChildren(make('strong','Record '+id+' · '));
+  key.hidden=false;
+  const colours=['#f6bd75','#afe7ff'];
+  sides.forEach((entries,i)=>{
+    if (!entries.length) return;
+    const coords = new Map(entries.map(row=>[keyOf(row),row.slice(0,2)]));
+    for (const pt of coords.values()) {
+      points.push(pt);
+      L.circleMarker(pt,{radius:i===0?17:11, color:colours[i], weight:4,
+        fillOpacity:0, dashArray:i===0?'4 3':null, interactive:false}).addTo(filedPositions);
+    }
+    key.append(make('span',(i===0?'Dashed ring ':'Solid ring ')+dates[i]+' · '));
+  });
+  const back=make('a','Back to differences ↑');
+  back.href='#changes';
+  const clear=make('button','Clear rings');
+  clear.onclick=resetMap;
+  key.append(back,clear);
+  map.fitBounds(L.latLngBounds(points), {maxZoom:15, padding:[30,30],animate:false});
+  get('map-label').focus();
+  get('map-label').scrollIntoView();
+}
+const historyPanel=comparison({get,make,csv,frequency,kilometres,locate,resetMap});
 
 function renderMap() {
   points.clearLayers();
@@ -415,6 +451,8 @@ function filter() {
       ? active.province+' · '+sourceNames[active.kind]+' · '+get('minimum').value+' ≤ TX < '+get('maximum').value+' kHz · ISED extract '+active.extractDate
       : 'Enter two non-negative decimal kHz values with the upper edge above the lower edge.';
   }
+  const chosen=Object.fromEntries(facets.map(k=>[k,get(k).value]));
+  let options;
   if(bandMode && !range) {
     matches=[];
     get('message').textContent='Correct the TX band or clear it to search all frequencies.';
@@ -424,14 +462,10 @@ function filter() {
   } else {
     if (terms.length) normalizedIndex ??= index.map(normalize);
     if (nearby) distances ??= distancesFrom(rows, nearby);
-    const chosen=Object.fromEntries(facets.map(k=>[k,get(k).value]));
-    const accepted=new Set(owners.filter(i=>(!chosen.provider || providers.get(i)===chosen.provider) && (!chosen.holder || index[i]===chosen.holder)));
-    const accepts=r=>accepted.has(r[5]) && (!chosen.structure || (value(r,13)||'?')===chosen.structure)
-      && (!chosen.setting || (value(r,12)||'?')===chosen.setting)
-      && (!chosen.status || (value(r,10)||'?')===chosen.status)
-      && techMatches(value(r,15),chosen.tech);
+    options = {terms, minimum:min, maximum:max, ...range, radius:nearby?.radius};
+    const accepts=rowPredicate(chosen,index,providers);
     if(terms.length)for(const i of owners)normalizedIndex[i]=normalize(index[i]+' '+providers.get(i));
-    matches = filterRecords(rows, normalizedIndex, {terms, accepts, minimum: min, maximum: max, ...range, radius: nearby?.radius, distances});
+    matches = filterRecords(rows, normalizedIndex, {...options, accepts, distances});
     get('message').textContent = `${number(matches.length)} of ${number(rows.length)} records in this extract${nearby ? ' · nearest first' : ''}`;
   }
   groups=positionGroups(rows,matches);
@@ -439,6 +473,13 @@ function filter() {
   selection=matches[0];
   updateLink(range);
   compare();
+  const area = nearby ? kilometres(nearby.radius)+' around '+(nearby.label || 'the chosen point') : 'Entire region';
+  const bounds = range ? frequency(range.minimum)+' ≤ TX < '+frequency(range.maximum) :
+    [Number.isFinite(min) && 'From '+frequency(min),Number.isFinite(max) && 'To '+frequency(max)].filter(Boolean).join(' ');
+  const filters = [...facets,'query'].filter(k=>get(k).value).map(k=>get(k).selectedOptions?.[0]?.textContent || get(k).value);
+  historyPanel.update({source:active,archive:manifest.changes,signal:controller.signal,rows,index,nearby,chosen,options,
+    range,matches,distances,share:get('share').hidden?null:get('share').href,
+    scope:[active.province,area,bounds,...filters].filter(Boolean).join(' · ')});
   renderDetail();
   renderList();
   queueMap();
@@ -472,6 +513,7 @@ function matchesManifest(payload, shard) {
 
 async function load() {
   controller?.abort();
+  historyPanel.reset();
   const attempt = new AbortController();
   controller = attempt;
   clearTimeout(searchTimeout);
@@ -523,7 +565,8 @@ async function load() {
     setupFilters();
     for(const k of facets)get(k).disabled=false;
     filter();
-    if(firstView && ['#compare','#results-label','#map-label','#detail'].includes(location.hash)){
+    if(firstView && location.hash==='#changes' && kind==='terrestrial')get('changes').open=true;
+    if(firstView && ['#changes','#compare','#results-label','#map-label','#detail'].includes(location.hash)){
       const target=get(location.hash.slice(1));
       (target.hidden ? get('message') : target).scrollIntoView();
     }

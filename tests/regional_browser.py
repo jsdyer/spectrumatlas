@@ -164,6 +164,43 @@ def run():
                     page.unroute('**/fixed-nu.json*')
                     page.select_option('#province','NL')
                     page.wait_for_selector('#results button')
+                # Check a real local comparison, including the phone-sized table.
+                link=base+'?province=NS&lowKHz=3500000&highKHz=3650000&city=halifax&km=25#changes'
+                page.goto(link)
+                page.wait_for_selector('#change-title')
+                assert '25 km around Halifax' in page.inner_text('#change-scope')
+                assert page.locator('#change-band').get_attribute('href').endswith('?mhz=3500&province=NS&kind=terrestrial#sites')
+                assert page.locator('#change-share').get_attribute('href') == link
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                if manifest['imports']['terrestrial']['extractDate']=='2026-12-01':
+                    assert page.locator('#change-filters b').all_text_contents()==['574','281','454','0']
+                    page.click('#change-filters .delta-changed')
+                    entry=page.locator('.change-entry').first
+                    assert 'J0988' in entry.inner_text()
+                    entry.get_by_role('button',name='Locate on map').click()
+                    assert 'J0988' in page.inner_text('#position-key')
+                    page.click('#position-key a')
+                    with page.expect_download() as download:
+                        entry.get_by_role('button',name='Download this group (CSV)').click()
+                    csv=download.value.path().read_text()
+                    assert '2026-09-01' in csv and '2026-12-01' in csv and 'J0988' in csv
+                    page.click('#change-next')
+                    assert '6–10' in page.inner_text('#change-page')
+                page.fill('#query','___unknown___')
+                page.wait_for_function("document.getElementById('change-title').textContent.startsWith('0 ')")
+                assert page.locator('#change-share').is_hidden()
+                page.route('**/changes-ns.json*',lambda route:route.fulfill(json={}))
+                page.goto('about:blank')
+                page.goto(link)
+                page.wait_for_selector('#change-retry')
+                assert page.locator('#change-body').is_hidden()
+                assert page.locator('#results button').count() > 0
+                page.unroute('**/changes-ns.json*')
+                page.click('#change-retry')
+                page.wait_for_selector('#change-title')
+                page.select_option('#kind','fixed')
+                page.wait_for_function("document.getElementById('message').textContent.includes('records in this extract')")
+                assert page.locator('#changes').is_hidden()
                 page.goto(base+'examples/halifax/')
                 assert 'Bell' in page.inner_text('main')
                 assert page.locator('link[rel=icon]').get_attribute('href') == '../../spectrum.svg'

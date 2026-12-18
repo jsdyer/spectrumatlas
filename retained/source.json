@@ -1,0 +1,33 @@
+{
+  "archive": "https://web.archive.org/web/20260914212819id_/https://www.ic.gc.ca/engineering/SMS_TAFL_Files/Site_Data_Extract_FX.zip",
+  "archiveSha256": "7ad712f4316dc1b4dfee4a36ee36cf982d55390d3223c2bcb220e65cca9960fe",
+  "report": {
+    "csvSha256": "78542247495cbe10b4fb9fe45832ec918eddba7a67c32cbb1d87c724e81a2fdb",
+    "excludedByReason": {
+      "noStationDetails": 40
+    },
+    "extractDate": "2026-09-01",
+    "file": "Site_Data_Extract_FX.csv",
+    "mappedRows": 1909257,
+    "receiveOnly": 114,
+    "recoveredRows": 4,
+    "regions": {
+      "AB": 206943,
+      "BC": 201005,
+      "MB": 86517,
+      "NB": 41914,
+      "NL": 21201,
+      "NS": 61556,
+      "NT": 1833,
+      "NU": 1668,
+      "ON": 847885,
+      "PE": 10538,
+      "QC": 355600,
+      "SK": 70682,
+      "YT": 1915
+    },
+    "sourceRows": 1909297,
+    "withTx": 1909143,
+    "withoutFrequency": 0
+  }
+}

@@ -3,7 +3,7 @@
 Browse official Innovation, Science and Economic Development Canada technical spectrum records across all ten Canadian provinces and three territories. Filter a selected extract by site, licensee, call sign or licence number and a TX/RX frequency range. Inspect records on a map and export up to 10,000 matches.
 
 <!-- coolcode:guide -->
-Choose Broadcasting (AM, FM, TV) to look up stations by call sign or frequency, or switch to land mobile, aviation, maritime and satellite earth stations. Start with Langley and choose Purpose-built tower. Compare the count with poles and rooftops. Select a location to move through its matching radio records. Try Bell around Halifax or Vidéotron around Montréal. The provider filter groups familiar names while the exact licensee filter keeps the names on file separate. Select a record to place its transmit and receive frequencies in the Canadian allocation table. Follow either frequency to Spectrum Explorer and compare the same band across provinces and territories.
+Choose Halifax, open **Compare editions** and select **Changed**. Inspect the two columns for the same licence and record ID. **Locate on map** shows both sets of coordinates. A missing ID alone cannot establish that a tower came down. Open a TX frequency to compare that band in Spectrum Explorer. Choose Broadcasting to look up AM, FM and TV call signs, or switch to land mobile, fixed, aviation, maritime or satellite earth stations.
 <!-- /coolcode:guide -->
 
 ## Are these cell towers?
@@ -17,6 +17,27 @@ The display groups combine spelling variants or explicitly named divisions, with
 Terrestrial records use the published coordinates when grouping map points and list entries, as in Spectrum Explorer. Fixed service records retain the existing six-decimal grouping. Differences in the last decimal places do not prove that the equipment occupies separate structures. Select the point to inspect all matching rows there. Charts count a coordinate once per category. Multiple categories can share a coordinate, and different reported coordinates can refer to the same physical site. The CSV retains separate rows, including raw structure, setting, reported height and technology in the terrestrial file. Exports include up to 10,000 matching rows.
 
 The build recalculates three 25 km examples from the selected province or territory. See [Langley](https://coolcode.ca/spectrumatlas/examples/langley/), [Halifax](https://coolcode.ca/spectrumatlas/examples/halifax/) and [Montréal](https://coolcode.ca/spectrumatlas/examples/montreal/). Keep their preset centres aligned with web/app.mjs. Public filter links retain the city, radius, frequency and named filters. Typed search text and custom coordinates stay local. Map tiles can disclose the area in view.
+
+## What changed near me?
+
+[Compare the 3,500–3,650 MHz allocation around Halifax](https://coolcode.ca/spectrumatlas/?province=NS&lowKHz=3500000&highKHz=3650000&city=halifax&km=25#changes). Within 25 km, the 1 September and 1 December 2026 terrestrial files had 574 newly listed groups, 281 changed groups and 454 absent groups. The next monthly refresh will compare its own edition with the same September baseline. Check the dates above the results. The comparison covers all 13 regions. Choose any place or a custom centre, then filter by provider, technology, frequency or text. The six other sources have independent fields and no retained baseline here.
+
+For each province or territory we group by the submitted licence number and record ID. Many rows can share an ID. The comparison checks the multiset of all 18 displayed fields, including reporting date, antenna direction, duplicate counts and exact published coordinate pairs. A change to any of them, even a spelling edit or a different number of identical rows, counts once per group. Row order and the order of dictionary entries have no effect. Record IDs can be reassigned. Refiling a licence under a different number, changing province or correcting coordinates may produce apparent additions, absences or movements. These comparisons cannot establish when equipment was installed, moved or removed.
+
+The build matches whole regional groups first. Your browser then selects each group with at least one row that matches all active filters in either edition. Both columns show the entire group, even values outside a selected radius or band. The CSV below each table has both editions and preserves repeated rows. **Coordinates differ** is a subset of **Changed**. Dashed and solid rings on the map show the two sets of positions. Select the band link for the provincial allocation at the lower edge, or any TX centre for its own allocation in Spectrum Explorer. The links pass only frequency, terrestrial source and province. Custom coordinates and search text stay in the browser. The comparison downloads one additional regional file when opened, with its uncompressed size shown in the heading.
+
+### Reproduce the historical edition
+
+The [ISED site data ZIP archived on 14 September 2026](https://web.archive.org/web/20260914212819id_/https://www.ic.gc.ca/engineering/SMS_TAFL_Files/Site_Data_Extract_FX.zip) contains the **1 September 2026** CSV. The [source report](retained/source.json) records the URL, both SHA-256 checksums, and a full accounting of the 1,909,297 rows. The importer retained 1,909,257 mapped rows and excluded 40 without station details. The four repaired rows are included in the mapped count. The compressed baseline contains the same public columns as the map. The raw archive includes unrelated contact fields and must stay outside the repository.
+
+To reproduce the baseline, save that ZIP outside this checkout. Run these commands using Python 3.11 or newer with a new output directory.
+
+```sh
+python3 scripts/retain.py /path/to/archived.zip /tmp/atlas-baseline
+cmp retained/regions.json /tmp/atlas-baseline/regions.json
+```
+
+The command validates both hashes, the source date, structure and totals before comparing regional checksums. Regular builds read the checked-in regional files. They never require the Internet Archive. Each regional change file contains just the earlier rows needed for differences and references into the current map. A digest in the manifest binds the comparison file to this build. Failed validation leaves the current map usable and displays a retry button. To adopt a new baseline, review its archived URL, hashes and report independently, regenerate all regions together, compare group totals and update these examples and tests before publishing.
 
 ## Follow a frequency
 
@@ -65,7 +86,7 @@ Before deployment the build reopens all 26 regional JSON files and verifies thei
 
 The uncompressed CSV's SHA-256 identifies an edition independently of how the ZIP was packaged. The build compares each import to `scripts/reviewed-extracts.json` and, when available, a newer published manifest. A network failure reading the previous manifest produces a workflow warning. Providing both ZIP paths skips this network check. Neither case disables the checked-in reference. An earlier edition, a changed checksum or mapped count for the same edition, a missing region, or a drop over 10% in source rows, mapped rows, transmit rows or any regional count stops publication. Cross-edition thresholds detect unusual losses and cannot rule out an isolated omission in a new edition.
 
-For a correction or genuine change, inspect the official CSV and field description first. Reconcile the counts independently, check the date inside the ZIP and compute the SHA-256 over the uncompressed CSV bytes. Update only the affected entry in `scripts/reviewed-extracts.json` after review. A reviewed entry takes precedence over the previously deployed version of that same edition. Rerun the full build and tests above before publishing. Use Python 3.11 or later. The comparison uses aggregate counts, never row order or an assumption that record numbers uniquely identify stations.
+For a correction or genuine change, inspect the official CSV and field description first. Reconcile the counts independently, check the date inside the ZIP and compute the SHA-256 over the uncompressed CSV bytes. Update only the affected entry in `scripts/reviewed-extracts.json` after review. A reviewed entry takes precedence over the previously deployed version of that same edition. Rerun the full build and tests above before publishing. Use Python 3.11 or later. The source completeness check uses aggregate counts. The separate public edition comparison groups repeated licence and record ID pairs.
 
 Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
 
