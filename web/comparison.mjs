@@ -1,5 +1,6 @@
 import {changedFields, expandGroup, selectChanges, terrestrialLink, verifyEdition} from './history.mjs';
-import {describe,structures,settings} from './search.mjs?v=bands';
+import {fields,findChanges,indexChanges} from './change-fields.mjs';
+import {describe,structures,settings,technologies} from './search.mjs?v=bands';
 
 const labels = {added:'Newly listed', changed:'Changed', absent:'Now absent', coordinates:'Coordinates differ'};
 const columns = ['latitude','longitude','tx_mhz','rx_mhz','place','licensee','licence','record_id','class_or_technology',
@@ -12,6 +13,19 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
   const panel = get('changes');
   let context, data, pending, selected, subset, currentPage, filter;
   const jump = get('changes-jump');
+  const lookup=get('change-find'), picker=get('change-field'), clear=get('change-clear');
+  let searchTimer, indexTimer, rendered;
+  const byField=new Map(), normalized=new Map();
+  lookup.oninput=()=>{
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(()=>choose(filter),160);
+  };
+  picker.onchange=()=>choose(picker.value ? 'changed' : '');
+  clear.onclick=()=>{
+    lookup.value=picker.value='';
+    choose('');
+    lookup.focus();
+  };
   jump.onclick = () => { panel.open=true; };
   panel.ontoggle = () => panel.open ? refresh() : resetMap();
   get('change-retry').onclick = () => refresh();
@@ -19,7 +33,11 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
   get('change-next').onclick = () => page(currentPage+1);
 
   function reset() {
-    context = data = pending = selected = subset = undefined;
+    clearTimeout(indexTimer);
+    clearTimeout(searchTimer);
+    byField.clear();
+    normalized.clear();
+    context = data = pending = selected = subset = rendered = undefined;
     panel.hidden = jump.hidden = get('change-body').hidden = get('change-retry').hidden = true;
     get('change-list').replaceChildren();
     resetMap();
@@ -27,17 +45,19 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
 
   function update(next) {
     resetMap();
+    clearTimeout(searchTimer);
+    clearTimeout(indexTimer);
     if (next.source.kind!=='terrestrial' || !next.archive) return;
     context=next;
     panel.hidden = jump.hidden = false;
     const size = next.archive.regions[next.source.province].bytes;
-    get('change-editions').textContent = next.archive.extractDate+' → '+next.source.extractDate+
-      (size ? ' · '+(size/1e6).toLocaleString('en-CA',{maximumFractionDigits:1})+' MB uncompressed' : '');
+    get('change-editions').textContent = next.archive.extractDate+' → '+next.source.extractDate;
+    if (size) get('change-editions').append(make('span',' · '+(size/1e6).toLocaleString('en-CA',{maximumFractionDigits:1})+' MB uncompressed'));
     if (panel.open) refresh();
   }
 
   async function refresh() {
-    if (!context || !panel.open) return;
+    if (!context || !panel.open || rendered===context) return;
     const {source, archive, signal} = context;
     const status = get('change-status');
     get('change-body').hidden = get('change-retry').hidden = true;
@@ -76,14 +96,15 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
     status.textContent='';
     get('change-body').hidden=false;
     selected=selectChanges(data,context);
-    const {nearby,range,scope,share} = context;
-    get('change-title').textContent = count(selected.items.length)+' licence and record ID '+(selected.items.length===1?'group differs':'groups differ');
+    rendered=context;
+    const {range,scope,share} = context;
+    get('change-title').textContent = count(selected.items.length)+' filing '+(selected.items.length===1?'group differs':'groups differ');
     get('change-scope').textContent = scope;
     const band = get('change-band');
     band.hidden=!range;
     if (range) {
       band.href=terrestrialLink(source.province,range.minimum);
-      band.textContent='Explore the allocation at '+frequency(range.minimum)+' in '+source.province+' →';
+      band.textContent='Explore '+frequency(range.minimum)+' in '+source.province+' →';
     }
     const link=get('change-share');
     link.hidden=!share;
@@ -95,17 +116,62 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
       button.type='button';
       button.dataset.state=key;
       button.disabled=!selected.counts[key];
-      button.append(make('b',count(selected.counts[key])),make('span',title));
-      if(key==='coordinates')button.append(make('small','Within Changed'));
-      button.onclick=()=>choose(filter===key?'':key);
+      const total=key==='coordinates' ? selected.counts.changed : selected.items.length;
+      const proportion=total ? selected.counts[key]/total : 0;
+      const percent=proportion>0 && proportion<.001 ? '<0.1%' :
+        proportion.toLocaleString('en-CA',{style:'percent',maximumFractionDigits:1});
+      const meter=make('span',undefined,'change-meter');
+      meter.style.setProperty('--amount',proportion*100+'%');
+      button.append(make('span',title),make('b',count(selected.counts[key])),
+        make('small',percent+(key==='coordinates'?' of Changed':' of differences')),meter);
+      button.setAttribute('aria-controls','change-list');
+      button.onclick=()=>{
+        picker.value='';
+        choose(filter===key?'':key);
+      };
       filters.append(button);
     }
+    lookup.value='';
+    get('change-tools').hidden=!selected.items.length;
+    prepareFields();
     choose('');
   }
 
+  // Build the optional field index in small batches so even a province-wide
+  // comparison can open, filter by type and page through results immediately.
+  function prepareFields() {
+    byField.clear();
+    picker.disabled=true;
+    picker.replaceChildren(make('option',selected.counts.changed?'Counting fields…':'No changed groups'));
+    picker.options[0].value='';
+    if (!selected.counts.changed) return;
+    const changed=selected.items.filter(item=>item.kind==='changed');
+    let cursor=0;
+    function batch() {
+      indexChanges(changed.slice(cursor,cursor+1000),data,context,byField);
+      cursor+=1000;
+      if (cursor<changed.length) {
+        indexTimer=setTimeout(batch,0);
+        return;
+      }
+      picker.options[0].textContent='Any field';
+      for (const [label,items] of [...byField].sort((a,b)=>b[1].length-a[1].length)) {
+        const option=make('option',label+' ('+count(items.length)+')');
+        option.value=label;
+        picker.append(option);
+      }
+      picker.disabled=false;
+    }
+    indexTimer=setTimeout(batch,0);
+  }
+
   function choose(key) {
+    clearTimeout(searchTimer);
     filter=key;
-    subset=key ? selected.items.filter(item=>key==='coordinates' ? item.moved : item.kind===key) : selected.items;
+    const matches=byField.get(picker.value) || (key ? selected.items.filter(item=>
+      key==='coordinates' ? item.moved : item.kind===key) : selected.items);
+    subset=findChanges(matches,data,context,lookup.value,normalized);
+    clear.disabled=!(lookup.value || filter);
     for (const b of get('change-filters').children) b.setAttribute('aria-pressed', String(b.dataset.state===key));
     page(0,false);
   }
@@ -115,14 +181,19 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
     const start=n*pageSize, end=Math.min(start+pageSize,subset.length);
     const position=get('change-page');
     position.textContent = subset.length
-      ? (labels[filter] || 'All differences')+' · '+count(start+1)+'–'+count(end)+' of '+count(subset.length)+
-        (context.nearby?' · nearest first':'')+(filter?' · select the same count to reset':' · choose a count to filter')
-      : 'No differences match. Try another location or clear a filter.';
+      ? [labels[filter] || 'All differences',picker.value,count(start+1)+'–'+count(end)+' of '+count(subset.length),
+        context.nearby && 'nearest first'].filter(Boolean).join(' · ')
+      : selected.items.length ? 'No groups match this list. Reset the list or try another search.'
+        : 'No differences match the map filters. Try another area or a wider frequency range.';
     get('change-nav').hidden=subset.length<=pageSize;
+    get('change-progress').textContent='Page '+count(n+1)+' of '+count(Math.ceil(subset.length/pageSize));
     get('change-next').disabled=end>=subset.length;
     get('change-prev').disabled=n===0;
     get('change-list').replaceChildren(...subset.slice(start,end).map((item,i)=>card(item,i===0)));
-    if (focus) position.focus();
+    if (focus) {
+      position.focus({preventScroll:true});
+      position.scrollIntoView({block:'start'});
+    }
   }
 
   function card(item,open) {
@@ -133,55 +204,71 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
     const host=make('details',undefined,'change-entry');
     host.open=open;
     const lead=make('summary');
-    lead.append(make('span',labels[item.kind],'badge delta-'+item.kind),
-      make('strong',row[4] || row[5] || 'Unnamed filing'),
-      make('span',[context.nearby && kilometres(item.distance),...changed].filter(Boolean).join(' · '),'meta'));
-    host.append(lead,make('p','Licence '+row[6]+' · Record '+row[7],'meta'));
+    const heading=make('span',undefined,'change-heading');
+    heading.append(make('strong',row[4] || row[5] || 'Unnamed filing'),
+      make('span',[row[4] && row[5], 'Licence '+row[6], 'Record '+row[7]].filter(Boolean).join(' · ')));
+    lead.append(make('span',labels[item.kind],'badge delta-'+item.kind),heading,
+      make('span',[context.nearby && kilometres(item.distance),...changed].filter(Boolean).join(' · '),'change-fields'));
+    host.append(lead);
     if (item.moved) host.append(make('p','Coordinates differ. This can reflect a correction, rounding or a reused ID. The record alone cannot establish a move.','coordinate-note'));
     const dates=[data.previous.extractDate,data.source.extractDate];
     const table=make('table');
+    table.setAttribute('aria-label','Filing values for record '+row[7]);
     const header=table.createTHead().insertRow();
-    for (const title of ['Filing',...dates]) header.append(make('th',title));
+    for (const title of ['Filing',...dates]) {
+      const th=make('th',title);
+      th.scope='col';
+      header.append(th);
+    }
     const body=table.createTBody();
-    const compare=(label,format,tx=false)=>{
-      const pair=sides.map(rows=>unique(rows,format));
-      const tr=body.insertRow();
-      if (before.length && after.length && JSON.stringify(pair[0].slice().sort())!==JSON.stringify(pair[1].slice().sort())) tr.className='value-diff';
-      const key=make('th',label);
-      key.scope='row';
-      tr.append(key);
+    const format=(key,value)=>{
+      if (value==='' || value==null) return '—';
+      if (key===3) return frequency(value);
+      if (key===12) return describe(settings,value);
+      if (key===13) return describe(structures,value);
+      if (key===15) return describe(technologies,value);
+      if (key===14 || key===16) return value+' m';
+      if (key===17) {
+        if (value==='N') return 'Non-directional';
+        if (value==='D') return 'Directional';
+        if (/^D\d+(?:\.\d+)?$/.test(value) && Number(value.slice(1))<=360) return value.slice(1)+'° from true north';
+      }
+      return value;
+    };
+    const brief=[];
+    const details=[];
+    for (const [key,label] of fields) {
+      const pair=sides.map(rows=>unique(rows,r=>key==='rows' ? count(rows.length) :
+        key==='coordinates' ? r[0]+', '+r[1] : r[key]));
+      if (pair.every(values=>values.every(v=>v==='' || v==null))) continue;
+      const tr=make('tr');
+      const different=item.kind==='changed' &&
+        (pair[0].length!==pair[1].length || pair[0].some(v=>!pair[1].includes(v)));
+      if (different) tr.className='value-diff';
+      const title=make('th',label);
+      title.scope='row';
+      tr.append(title);
       for (const values of pair) {
         const td=tr.insertCell();
-        if (!values.length) td.textContent=label==='Rows'?'Absent':'—';
+        if (!values.length) td.textContent=key==='rows'?'Absent':'—';
         for (const v of values) {
-          if (tx && Number.isFinite(v)) {
+          if (key===2 && Number.isFinite(v)) {
             const link=make('a',frequency(v)+' ↗');
             link.referrerPolicy='no-referrer';
             link.href=terrestrialLink(context.source.province,v);
             link.title='Compare this transmit frequency in Spectrum Explorer';
             td.append(link);
-          } else td.append(make('span',v || '—'));
+          } else td.append(make('span',format(key,v)));
         }
       }
-    };
-    compare('Rows',(_,i,rows)=>count(rows.length));
-    compare('Licensee',r=>r[5]);
-    compare('Place',r=>r[4]);
-    compare('Coordinates',r=>r[0]+', '+r[1]);
-    compare('TX centre',r=>r[2],true);
-    compare('RX centre',r=>frequency(r[3]));
-    compare('Service',r=>r[8]);
-    compare('Station',r=>r[9]);
-    compare('Setting',r=>describe(settings,r[12]));
-    compare('Support',r=>describe(structures,r[13]));
-    compare('Height',r=>r[14] && r[14]+' m');
-    compare('TX antenna',r=>r[16] && r[16]+' m');
-    compare('Direction',r=>r[17]);
-    compare('Last change',r=>r[11]);
-    const actions=make('div',undefined,'actions');
-    const map=make('button','Locate on map');
+      if (different || (item.kind!=='changed' && ['rows',2,3,15,13,'coordinates'].includes(key))) brief.push(tr);
+      else details.push(tr);
+    }
+    body.append(...brief,...details);
+    const actions=make('div',undefined,'actions change-actions');
+    const map=make('button','Locate on map','primary');
     map.type='button';
-    map.onclick=()=>locate(sides,dates,row[7]);
+    map.onclick=()=>locate(sides,dates,row[7],lead);
     const save=make('button','Download this group (CSV)');
     save.type='button';
     save.onclick=()=>{
@@ -194,8 +281,23 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     };
-    actions.append(map,save);
-    host.append(table,make('p','Columns show distinct values in each file. TX links open the provincial allocation in Spectrum Explorer. Use the CSV for exact row combinations and repeats.','muted'),actions);
+    actions.append(map);
+    if (brief.length && details.length) {
+      const toggle=make('button');
+      toggle.type='button';
+      function showAll(expanded) {
+        for (const tr of details) tr.hidden=!expanded;
+        toggle.setAttribute('aria-expanded',String(expanded));
+        toggle.textContent=expanded ? (item.kind==='changed'?'Changed fields only':'Show key fields') : 'Show all fields';
+      }
+      toggle.onclick=()=>showAll(details[0].hidden);
+      showAll(false);
+      actions.append(toggle);
+    }
+    actions.append(save);
+    if (item.kind==='changed' && (!brief.length || changed.includes('Repeated row counts')))
+      host.append(make('p','Row combinations or repeats differ. Download the group to compare individual rows.','coordinate-note'));
+    host.append(actions,table,make('p','The table shows distinct values. TX links open Spectrum Explorer. The CSV includes every row from both editions.','muted'));
     return host;
   }
   return {reset,update};

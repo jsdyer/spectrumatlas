@@ -1,0 +1,20 @@
+#map .site-cluster {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #006e69;
+  color: white;
+  box-shadow: 0 0 0 1px #064b4b55, 0 2px 5px #07354245;
+  font: 700 13px/1 var(--sans, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+  cursor: zoom-in;
+}
+#map .site-cluster:hover, #map .site-cluster:focus-visible {
+  background: #073b47;
+  outline: 3px solid #ffbf63;
+  outline-offset: 1px;
+}
+#map.picking .site-cluster { cursor: crosshair }

@@ -1,0 +1,169 @@
+/* Edition comparison */
+#changes {
+  color:var(--ink);
+  background:#fffef9;
+  border:1px solid var(--line);
+  border-top:3px solid var(--teal);
+  padding:clamp(.8rem,2.3vw,1.55rem);
+  margin:1rem 0;
+  overflow-wrap:anywhere;
+  scroll-margin:1rem;
+}
+#changes summary {list-style:none}
+#changes summary::-webkit-details-marker {display:none}
+#changes>summary, #changes .change-entry summary {
+  display:grid; gap:.8rem; align-items:center;
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  color:var(--ink);
+}
+#changes>summary {
+  font:700 clamp(1.2rem,2vw,1.55rem)/1.22 var(--display);
+  letter-spacing:-.03em;
+}
+#changes[open]>summary {margin-bottom:1rem;border-bottom:1px solid var(--line);padding-bottom:1rem}
+#changes[open] #change-editions span {display:none}
+#changes>summary::after, #changes .change-entry summary::after {
+  content:""; width:.55rem; height:.55rem; margin:0 .42rem;
+  border:solid var(--teal); border-width:0 2px 2px 0;
+  transform:translateY(-.12rem) rotate(45deg);
+}
+#changes[open]>summary::after, #changes .change-entry[open] summary::after {
+  transform:translateY(.12rem) rotate(225deg);
+}
+#changes #change-editions, #change-scope, #change-page, #change-progress {
+  color:var(--muted); font:700 .78rem/1.5 var(--mono); letter-spacing:0;
+}
+#change-status:empty {display:none}
+#changes .change-intro {display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap;justify-content:space-between}
+#changes .change-intro p, #changes #change-title {margin:0}
+#changes #change-title {font-size:clamp(1.45rem,2.5vw,2rem);margin-top:.3rem}
+#changes .actions {display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .8rem;margin:0}
+#changes .change-intro .actions {font-size:.875rem;font-weight:700}
+#changes .muted, #changes .comparison-notes {font-size:.88rem;line-height:1.48;color:var(--muted)}
+#changes .muted {margin:.65rem 0}
+#changes .delta-added {--delta:var(--teal);--wash:#def2ea}
+#changes .delta-changed {--delta:#89520b;--wash:#fff0ce}
+#changes .delta-absent {--delta:#a13829;--wash:#ffebe1}
+#changes .delta-coordinates {--delta:#245679;--wash:#e4f1f7}
+#change-filters {display:grid;gap:.7rem;grid-template-columns:repeat(4,minmax(0,1fr));margin:1rem 0}
+#change-filters button {
+  display:flex;flex-direction:column;align-items:stretch;text-align:left;
+  gap:.28rem;color:var(--ink);font:700 .94rem/1.25 var(--sans);
+  border:1px solid var(--line);border-radius:.65rem;
+  background:#fff;padding:clamp(.65rem,1.25vw,1.15rem);
+}
+#change-filters button:disabled {opacity:1;background:#f3f5f1;color:var(--muted)}
+#change-filters button:enabled:is(:hover,[aria-pressed="true"]) {
+  background:var(--wash);border-color:var(--delta);
+}
+#change-filters button[aria-pressed="true"] {box-shadow:inset 0 0 0 1px var(--delta)}
+#change-filters b {
+  color:var(--delta);margin-top:auto;font:700 clamp(1.5rem,2.75vw,2.4rem)/1.05 var(--display);
+  font-variant-numeric:tabular-nums;letter-spacing:-.045em;
+}
+#change-filters small {color:var(--muted);font:400 .82rem/1.3 var(--sans)}
+#change-filters button:enabled>span:first-child {
+  display:flex;justify-content:space-between;align-items:center;gap:.3rem;
+}
+#change-filters button:enabled>span:first-child::after {
+  content:"";flex:none;width:.6rem;height:.6rem;border-radius:50%;
+  border:1px solid var(--delta);box-shadow:inset 0 0 0 2px #fff;
+}
+#change-filters button[aria-pressed=true]>span:first-child::after {background:var(--delta)}
+#change-filters .change-meter {
+  height:.38rem;display:block;margin-top:.4rem;border-radius:.4rem;
+  background:linear-gradient(to right,var(--delta) var(--amount),#dde6e4 var(--amount));
+}
+#change-tools {
+  display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:.25rem .7rem;align-items:end;
+}
+#change-find {grid-area:2/1}
+#change-tools label:last-of-type {grid-area:1/2/3/3}
+#change-clear {grid-area:2/3}
+#change-tools label {display:grid;min-width:0;gap:.25rem;font:700 .88rem/1.4 var(--sans);color:var(--ink)}
+#change-tools input, #change-tools select {
+  width:100%;min-width:0;border:1px solid #98b1b3;background:#fff;color:var(--ink);
+  border-radius:.45rem;padding:.6rem .7rem;font:400 1rem/1.4 var(--sans);
+}
+#change-tools input::placeholder {color:var(--muted);opacity:1}
+#change-tools :is(input,select,button) {height:2.8rem}
+#changes .actions button, #change-clear, #change-retry {
+  min-height:2.55rem;padding:.5rem .85rem;font:700 .89rem/1.3 var(--sans);
+  color:var(--teal);background:#fff;border:1px solid #8ab0aa;border-radius:.45rem;
+}
+#changes .actions .primary {background:var(--teal);color:white;border-color:var(--teal)}
+#changes .actions button:enabled:hover, #change-clear:enabled:hover, #change-retry:hover {
+  background:var(--ink);border-color:var(--ink);color:white;
+}
+#changes #change-page {scroll-margin:1.25rem;margin:1rem 0 .5rem}
+#change-list {display:grid;gap:.65rem}
+#changes .change-entry {padding:0;background:white;overflow-wrap:anywhere;min-width:0;border-radius:.65rem;border:1px solid var(--line)}
+#changes .change-entry[open] {border-color:#7ca7a3}
+#changes .change-entry summary {
+  padding:.85rem 1rem;grid-template-columns:auto minmax(0,1fr) minmax(0,auto) auto;
+  border-radius:.6rem;font:400 .84rem/1.42 var(--sans);
+}
+#changes .change-entry[open] summary {background:#e9f3f0;border-radius:.6rem .6rem 0 0}
+#changes .change-entry summary:hover {background:#e2f2eb}
+#changes .change-heading {display:grid;gap:.15rem;color:var(--muted)}
+#changes .change-heading strong {color:var(--ink);font:700 1.08rem/1.32 var(--display);letter-spacing:-.02em}
+#changes .badge {
+  border-radius:.32rem;border:0;background:var(--wash);color:var(--delta);
+  font:700 .78rem/1.3 var(--sans);padding:.27rem .52rem;margin:0;
+}
+#changes .change-fields {font:700 .77rem/1.42 var(--mono);color:var(--muted);max-width:42ch;text-align:right}
+#changes .change-actions {padding:.75rem 1rem}
+#changes .change-actions button:last-child {margin-left:auto}
+#changes .change-entry p {margin:.8rem 1rem}
+#changes .coordinate-note {color:#783e0c;font-weight:700}
+#changes .change-entry table {
+  width:100%;table-layout:fixed;border-collapse:collapse;color:var(--ink);
+  font:400 .94rem/1.44 var(--sans);font-variant-numeric:tabular-nums;
+}
+#changes .change-entry :is(th,td) {padding:.45rem 1rem;border-block:1px solid var(--line);text-align:left;vertical-align:top}
+#changes .change-entry th {width:24%;color:var(--muted)}
+#changes .change-entry td {border-left:1px solid var(--line)}
+#changes .change-entry td>* {display:block}
+#changes .change-entry thead th {width:38%;color:var(--ink);font:700 .84rem/1.5 var(--mono);background:#eff4f1}
+#changes .change-entry thead th:first-child {width:24%}
+#changes .change-entry thead th:last-child {background:#dbeee7;color:#005d55}
+#changes .change-entry .value-diff {background:#fff5de}
+#changes .change-entry .value-diff th {color:#794608;box-shadow:inset 4px 0 var(--amber)}
+#changes .change-entry .value-diff td:last-child {font-weight:700}
+#changes #change-nav {margin-top:1rem;justify-content:space-between}
+#changes .comparison-notes {margin-top:1rem;border-top:1px solid var(--line);padding-top:.9rem}
+#changes .comparison-notes summary {list-style:disclosure-closed;color:var(--teal);font-weight:700}
+#changes .comparison-notes[open] summary {list-style:disclosure-open}
+@media(max-width:800px) {
+  #changes>summary, #changes .change-entry summary {grid-template-columns:auto minmax(0,1fr) auto;gap:.25rem .65rem}
+  #changes>summary::after, #changes .change-entry summary::after {grid-column:3;grid-row:1}
+  #changes #change-editions, #changes .change-fields {grid-column:1/-1;max-width:none;text-align:left}
+  #changes .change-fields:empty {display:none}
+  #change-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  #change-tools {grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  #change-find {grid-column:1/-1}
+  #change-tools label:last-of-type {grid-area:3/1/4/-1;margin-top:.4rem}
+  #change-tools #change-clear {grid-area:1/2;min-height:2rem;height:auto;padding:.2rem .45rem;font-size:.8rem}
+  #changes .change-entry :is(th,td) {padding:.48rem .55rem}
+}
+@media(max-width:560px) {
+  #changes>summary svg {width:30px;height:30px}
+  #changes #change-editions, #changes #change-page, #change-scope, #changes .change-fields {font-size:.72rem}
+  #change-filters button {padding:.62rem;font-size:.86rem}
+  #change-filters small {font-size:.75rem}
+  #changes .change-entry summary {padding:.68rem}
+  #changes .change-entry summary::after {grid-column:3;grid-row:1}
+  #changes .change-heading {grid-column:1/-1;grid-row:2}
+  #changes .change-actions {display:grid;grid-template-columns:1fr 1fr;gap:.45rem;padding:.65rem}
+  #changes .change-actions button {padding:.5rem .58rem;font-size:.82rem}
+  #changes .change-actions button:last-child, #changes .change-actions .primary:nth-last-child(2) {grid-column:1/-1;margin-left:0}
+  #changes .change-entry :is(th,td) {padding:.45rem .26rem;font-size:.8rem}
+  #changes .change-entry th {width:26%}
+  #changes .change-entry thead th {width:37%;font-size:clamp(.65rem,3.2vw,.8rem)}
+  #changes .change-entry thead th:first-child {width:26%}
+  #changes .change-entry .value-diff th {padding-left:.5rem}
+  #changes .change-entry p {margin:.6rem;font-size:.8rem}
+  #changes #change-nav {gap:.35rem}
+  #changes #change-nav button {font-size:.8rem;padding:.5rem}
+  #change-progress {font-size:.72rem}
+}

@@ -61,17 +61,18 @@ def publish(root,shards,source):
         (folder/'index.html').write_text(f'''<!doctype html><html lang="en-CA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Spectrum Atlas</title><meta name="description" content="{escape(story)}">
-<meta name="theme-color" content="#191432">
+<meta name="theme-color" content="#fbf1de">
   <link rel="icon" href="../../spectrum.svg" type="image/svg+xml">
 <link rel="canonical" href="{url}"><link rel="stylesheet" href="../../style.css?v=signals">
+<link rel="stylesheet" href="../../signal.css"><link rel="stylesheet" href="../../atlas.css">
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script></head>
-<body data-tool="spectrumatlas"><header><nav aria-label="Site"><a class="brand" href="../../"><img src="../../spectrum.svg" width="44" height="44" alt="">Spectrum Atlas</a><a href="/">CoolCode.ca</a></nav></header><main class="story">
-<p class="eyebrow">{name} · ISED archive {shard["extractDate"]}</p><h1>{title}</h1>
-<p>{story}</p><section class="summary panel"><h2>{locations:,} coordinates · {records:,} radio records</h2>
+<body data-no-coolcode-discovery data-tool="spectrumatlas" class="city-story"><header><nav aria-label="Site"><a class="brand" href="../../"><img src="../../spectrum.svg" width="44" height="44" alt="">Spectrum Atlas</a><a href="https://coolcode.ca/spectrum-explorer/?province={area}">Spectrum Explorer</a><a href="/">CoolCode.ca</a></nav></header><main class="story">
+<p class="eyebrow" data-coolcode-data-date>{name} · ISED archive {shard["extractDate"]}</p><h1>{title}</h1>
+<p>{story}</p><a class="open-local" href="../../?city={city}#map-label">Map {name} →</a><section class="summary panel"><h2>{locations:,} coordinates · {records:,} radio records</h2>
 <p>All licence holders and technologies within 25 km of the {name} preset in {area}. Each bar counts coordinates where at least one record lists that structure.</p>
 <ul>{bars}</ul><p>One point can have several structure codes. Separate coordinates may also refer to one building. These counts describe filings and cannot establish tower ownership, operation or signal strength.</p>
 <div class="actions"><a href="../../?city={city}#compare">Explore all locations</a><a href="../../?city={city}&amp;{query}#compare">{action}</a></div></section>
-<p>The centre is {lat}, {lng}. The map groups matching latitude and longitude to six decimal places. Only terrestrial records with usable coordinates in this province enter the count.</p>
+<p>The centre is {lat}, {lng}. The map groups matching latitude and longitude as filed. Only terrestrial records with usable coordinates in this province enter the count.</p>
 <p><a href="{source}">ISED extracts</a> · <a href="{GUIDE}">Site and structure definitions</a></p>
 <nav aria-label="Other city examples">{more}</nav></main></body></html>''',encoding='utf-8')
     (root/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+

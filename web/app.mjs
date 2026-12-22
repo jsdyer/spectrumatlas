@@ -1,5 +1,7 @@
 import {rowPredicate} from './history.mjs';
-import {comparison} from './comparison.mjs';
+import {comparison} from './comparison.mjs?v=valley';
+import {tunedMHz,returnURL} from './companion.mjs';
+import {drawLocations} from './clusters.mjs';
 import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, positionGroups, positionCounts, allocationAt, explorerURL} from './search.mjs?v=bands';
 
 const get = name => document.getElementById(name);
@@ -12,7 +14,6 @@ const make = (tag, text, css = '') => {
 const number = value => value.toLocaleString('en-CA');
 const kilometres = value => `${value.toLocaleString('en-CA', {maximumFractionDigits: 2})} km`;
 const perPage = 20;
-const mapLimit = 600;
 const regionalView = {
   AB: [[54.5, -114.8], 5],
   BC: [[53.5, -124.2], 5],
@@ -87,7 +88,7 @@ let controller;
 let searchTimeout;
 let nearby;
 let distances;
-let firstView=true;
+let firstView=true, verified=false;
 let picking = false;
 let mapQueued = false;
 
@@ -99,31 +100,41 @@ const csv = value => {
   return '"' + (/^[\t\r\n]|^\s*[=+@-]/.test(text) && typeof value !== 'number' ? "'" + text : text).replace(/"/g, '""') + '"';
 };
 
+// Keep the two filed coordinates visible above numbered location groups.
+const changesPane=map.createPane('filings');
+changesPane.style.zIndex=610;
+changesPane.style.pointerEvents='none';
 const filedPositions=L.layerGroup().addTo(map);
 function resetMap() {
   filedPositions.clearLayers();
   get('position-key').hidden=true;
 }
-function locate(sides, dates, id) {
+function locate(sides, dates, id, origin) {
   resetMap();
   setPicking(false);
   const points = [];
   const key = get('position-key');
   key.replaceChildren(make('strong','Record '+id+' · '));
   key.hidden=false;
-  const colours=['#f6bd75','#afe7ff'];
+  const colours=['#b54325','#00665e'];
   sides.forEach((entries,i)=>{
     if (!entries.length) return;
     const coords = new Map(entries.map(row=>[keyOf(row),row.slice(0,2)]));
     for (const pt of coords.values()) {
       points.push(pt);
-      L.circleMarker(pt,{radius:i===0?17:11, color:colours[i], weight:4,
+      L.circleMarker(pt,{pane:'filings',radius:i===0?17:11, color:colours[i], weight:4,
         fillOpacity:0, dashArray:i===0?'4 3':null, interactive:false}).addTo(filedPositions);
     }
     key.append(make('span',(i===0?'Dashed ring ':'Solid ring ')+dates[i]+' · '));
   });
-  const back=make('a','Back to differences ↑');
+  const back=make('a','Back to differences ↓');
   back.href='#changes';
+  back.onclick=event=>{
+    if(!origin?.isConnected) return;
+    event.preventDefault();
+    origin.focus({preventScroll:true});
+    origin.scrollIntoView({block:'start'});
+  };
   const clear=make('button','Clear rings');
   clear.onclick=resetMap;
   key.append(back,clear);
@@ -134,33 +145,37 @@ function locate(sides, dates, id) {
 const historyPanel=comparison({get,make,csv,frequency,kilometres,locate,resetMap});
 
 function renderMap() {
-  points.clearLayers();
-  const view = map.getBounds();
-  const south = view.getSouth(), north = view.getNorth(), west = view.getWest(), east = view.getEast();
-  let marked = 0;
-  let more = false;
-  for (const ids of positions) {
-    const id = ids[0];
-    const row = rows[id];
-    const lat = row[0], lng = row[1];
-    if (lat < south || lat > north || lng < west || lng > east) continue;
-    if (marked >= mapLimit) {
-      more = true;
-      break;
-    }
-    marked++;
-    const point = L.circleMarker([lat, lng], {
-      color: '#241843', weight: 1.4, fillColor: '#65ebd5', fillOpacity: .84, radius: 4, bubblingMouseEvents: false,
-    });
-    point.on('click', event => {
-      if(picking)pickAt(event.latlng);
-      else {show(id);get('detail').focus();}
-    });
-    point.bindTooltip(make('span', [label(row),company(row),summary(row),
-      ids.length===1?'1 matching record':'First of '+number(ids.length)+' matching records'].join(' · ')));
-    point.addTo(points);
+  drawLocations({L,map,points,positions,rows,number,label,company,summary,picking:()=>picking,pickAt,show,get});
+}
+
+function mapSummary(){
+  const n=positions.length;
+  get('location-total').textContent=active ? number(n)+(n===1?' location':' locations')+' · '+
+    (nearby ? kilometres(nearby.radius)+' around '+(nearby.label || 'your point') : get('province').selectedOptions[0].textContent) : '';
+  get('fit-results').disabled=!n;
+  get('empty-view').hidden=n>0;
+  get('compare-link').hidden=!n;
+  for(const button of document.querySelectorAll('[data-city]')){
+    button.setAttribute('aria-pressed',String(button.dataset.city===get('nearby-city').value));
   }
-  get('map-count').textContent = more ? `Showing ${number(mapLimit)} points. Zoom in for more.` : `${number(marked)} mapped points in view`;
+}
+
+function updateCompanion(range) {
+  const exact=tunedMHz(initial,range);
+  const row=rows[selection];
+  const mhz=exact ?? range?.minimum ?? row?.[2] ?? row?.[3];
+  const city=nearby?.label && get('nearby-city').value;
+  const companion=get('companion');
+  const supported=Number.isFinite(mhz) && mhz>=0 && mhz<300000;
+  companion.href=supported ? returnURL(active,mhz,city,nearby?.radius) :
+    'https://coolcode.ca/spectrum-explorer/?province='+active.province;
+  companion.title=supported?'Look up '+frequency(mhz)+' in Spectrum Explorer':'Open Spectrum Explorer';
+  get('map-band').hidden=!range;
+  if(!range)return;
+  const link=get('return-band');
+  link.href=companion.href;
+  link.textContent=(exact!==null?'Return to '+frequency(exact):'Explore this band')+' ↗';
+  get('map-range').textContent='Mapping all TX centres from '+frequency(range.minimum)+' to below '+frequency(range.maximum)+'.';
 }
 
 function queueMap() {
@@ -265,11 +280,12 @@ function renderDetail() {
   const guide=frequencyGuide(active.province,tx,rx);
   if(guide)detail.insertBefore(guide,list);
   detail.append(notes,back,toMap);
-  L.circleMarker([lat, lng], {color: '#fff4ff', weight: 3, fillColor: '#8238bc', fillOpacity: 1, radius: 8, interactive: false}).addTo(selectedPoint);
+  L.circleMarker([lat, lng], {color: '#fffef4', weight: 3, fillColor: '#cb461d', fillOpacity: 1, radius: 8, interactive: false}).addTo(selectedPoint);
 }
 
 function show(id, centre = false) {
   selection = id;
+  if (id!==undefined && !bandMode) updateCompanion(null);
   if (id!==undefined) page=Math.floor(positions.indexOf(groups.get(keyOf(rows[id])))/perPage);
   renderDetail();
   if (centre) map.setView(rows[id].slice(0, 2), Math.max(map.getZoom(), 10));
@@ -319,6 +335,8 @@ function updateLink(range) {
     q.set('lowKHz',get('minimum').value);
     q.set('highKHz',get('maximum').value);
     if(active.kind!=='terrestrial')q.set('kind',active.kind);
+    const exact=tunedMHz(initial,range);
+    if(exact!==null)q.set('mhz',exact);
   } else {
     q.set('region',active.province);
     q.set('kind',active.kind);
@@ -348,7 +366,7 @@ function options(key, title, entries, selected=''){
 const sorted=items=>[...new Set(items)].sort((a,b)=>a.localeCompare(b));
 function holders(selected=''){
   const group=get('provider').value;
-  options('holder','Any filed name',sorted(owners.filter(i=>!group || providers.get(i)===group).map(i=>index[i]).filter(Boolean)).map(v=>[v,v]),selected);
+  options('holder','All licensees',sorted(owners.filter(i=>!group || providers.get(i)===group).map(i=>index[i]).filter(Boolean)).map(v=>[v,v]),selected);
 }
 function setupFilters(){
   const fixed=fixedFile();
@@ -361,13 +379,13 @@ function setupFilters(){
   }
   owners=[...providers.keys()];
   const saved=requested;requested={};
-  options('provider','All providers and organizations',sorted(providers.values()).map(v=>[v,v]),saved.provider);
+  options('provider','All providers',sorted(providers.values()).map(v=>[v,v]),saved.provider);
   holders(saved.holder);
   const entries=(set,labels)=>sorted(set).map(v=>[v,v==='?'?'Unreported':describe(labels,v)]);
   options('status','Any status',fixed?entries(values[0],{}):[],fixed?saved.status:'');
-  options('tech','All technologies',fixed?[]:[['mobile','Mobile systems including older networks'],['5G','5G · both types'],...entries(values[0],technologies)],fixed?'':saved.tech);
-  options('structure','All structures',entries(values[1],structures),fixed?'':saved.structure);
-  options('setting','All settings',entries(values[2],settings),fixed?'':saved.setting);
+  options('tech','All',fixed?[]:[['mobile','Mobile systems including older networks'],['5G','5G · both types'],...entries(values[0],technologies)],fixed?'':saved.tech);
+  options('structure','All',entries(values[1],structures),fixed?'':saved.structure);
+  options('setting','All',entries(values[2],settings),fixed?'':saved.setting);
   for(const k of ['tech','setting','structure','status'])get(k+'-field').hidden=k==='status'?!fixed:fixed;
   get('scope').textContent=fixed?'These are '+sourceNames[active.kind].toLowerCase()+' authorization records. Different source files may overlap; records are not unique transmitters. Switch to spectrum sites for structure and mobile technology filters.':
     'Choose mobile systems for cell equipment, or 5G for newer radios. Provider names group related filings. The exact licensee is the name on the licence. A licence number identifies the authorization.';
@@ -432,7 +450,7 @@ function configureBand(band) {
 
 function filter() {
   updateResultHeading();
-  if (!active) return;
+  if (!active || !verified) return;
   page = 0;
   const terms = [...new Set(normalize(get('query').value.trim()).split(/\s+/).filter(Boolean))];
   const min = get('minimum').value === '' ? -Infinity : Number(get('minimum').value);
@@ -472,6 +490,8 @@ function filter() {
   positions=[...groups.values()];
   selection=matches[0];
   updateLink(range);
+  updateCompanion(range);
+  mapSummary();
   compare();
   const area = nearby ? kilometres(nearby.radius)+' around '+(nearby.label || 'the chosen point') : 'Entire region';
   const bounds = range ? frequency(range.minimum)+' ≤ TX < '+frequency(range.maximum) :
@@ -526,6 +546,7 @@ async function load() {
   else if(active && active.kind!==kind)requested={};
   active = manifest.shards.find(shard => shard.kind === kind && shard.province === province);
   if (!active) return;
+  verified=false;
   rows = [];
   index = [];
   normalizedIndex = undefined;
@@ -533,6 +554,13 @@ async function load() {
   matches = [];
   page = 0;
   positions=[];groups.clear();
+  get('fit-results').disabled=true;
+  get('empty-view').hidden=true;
+  get('location-total').textContent='';
+  get('map-band').hidden=true;
+  get('companion').href='https://coolcode.ca/spectrum-explorer/?province='+province;
+  get('companion').title='Open Spectrum Explorer';
+  get('reset').disabled=true;
   get('compare').hidden=true;
   get('share').hidden=true;
   for(const k of facets)get(k).disabled=true;
@@ -541,6 +569,7 @@ async function load() {
   queueMap();
   updateResultHeading();
   showImport(kind);
+  get('scope').textContent='';
   get('source-date').textContent = `ISED · extract archive ${active.extractDate} · built ${manifest.built}`;
   if(bandMode) {
     get('band-explorer').hidden=true;
@@ -563,6 +592,8 @@ async function load() {
     rows = payload.rows;
     index = payload.index;
     setupFilters();
+    verified=true;
+    get('reset').disabled=false;
     for(const k of facets)get(k).disabled=false;
     filter();
     if(firstView && location.hash==='#changes' && kind==='terrestrial')get('changes').open=true;
@@ -601,15 +632,16 @@ function applyNearby() {
   if (cityOption?.value) next.label = cityOption.textContent;
   nearby = next;
   get('nearby-clear').disabled = false;
+  if (!nearby.label) get('advanced').open=true;
   status.classList.remove('invalid');
   status.textContent = `Within ${kilometres(nearby.radius)} of ${nearby.lat}, ${nearby.lng} in the selected extract.`;
   const centre = [nearby.lat, nearby.lng];
   radiusOverlay.clearLayers();
   if (Math.abs(nearby.lat) < 85) {
     const circle = L.circle(centre, {
-      radius: nearby.radius * 1000, color: '#e9bb74', weight: 2, dashArray: '5 5', fillOpacity: .07, interactive: false,
+      radius: nearby.radius * 1000, color: '#ab431e', weight: 2, dashArray: '5 5', fillOpacity: .07, interactive: false,
     }).addTo(radiusOverlay);
-    L.circleMarker(centre, {radius: 5, color: '#e9bb74', fillOpacity: 1, interactive: false}).addTo(radiusOverlay);
+    L.circleMarker(centre, {radius: 5, color: '#ab431e', fillOpacity: 1, interactive: false}).addTo(radiusOverlay);
     map.fitBounds(circle.getBounds(), {padding: [20, 20], maxZoom: 14, animate: false});
   }
   const province = cities[get('nearby-city').value]?.[0];
@@ -642,7 +674,26 @@ function clearNearby() {
   status.textContent = 'Enter coordinates, choose a city or pick a centre on the map.';
 }
 
+// Leaflet must update its geographical bounds after a panel changes size.
+new ResizeObserver(()=>map.invalidateSize({pan:false})).observe(get('map'));
 map.on('moveend', queueMap);
+get('fit-results').onclick=()=>{
+  if(!positions.length)return;
+  const bounds=L.latLngBounds(positions.map(ids=>rows[ids[0]].slice(0,2)));
+  map.fitBounds(bounds,{padding:[28,28],maxZoom:16,animate:false});
+};
+get('empty-clear').onclick=()=>get('reset').click();
+get('drop-band').onclick=()=>{
+  configureBand(undefined);
+  filter();
+  get('map-label').focus();
+};
+for(const button of document.querySelectorAll('[data-city]')){
+  button.onclick=()=>{
+    get('nearby-city').value=button.dataset.city;
+    get('nearby-city').dispatchEvent(new Event('change'));
+  };
+}
 map.on('click', event => {
   if (picking) pickAt(event.latlng);
 });
@@ -657,7 +708,11 @@ get('nearby-form').addEventListener('submit', event => {
 get('nearby-coordinates').addEventListener('input', () => { get('nearby-city').value = ''; });
 get('nearby-city').addEventListener('change', event => {
   const city = cities[event.target.value];
-  if (!city) {clearNearby();filter();return;}
+  if (!city) {
+    clearNearby();
+    map.setView(...regionalView[get('province').value]);
+    filter();return;
+  }
   const [, lat, lng] = city;
   get('nearby-coordinates').value = `${lat}, ${lng}`;
   applyNearby();
@@ -758,6 +813,7 @@ try {
     applyNearby();
   }
   get('controls').disabled = false;
+  get('refinements').disabled = false;
   get('pick-centre').disabled = false;
   await load();
 } catch {

@@ -6,6 +6,14 @@ Browse official Innovation, Science and Economic Development Canada technical sp
 Choose Halifax, open **Compare editions** and select **Changed**. Inspect the two columns for the same licence and record ID. **Locate on map** shows both sets of coordinates. A missing ID alone cannot establish that a tower came down. Open a TX frequency to compare that band in Spectrum Explorer. Choose Broadcasting to look up AM, FM and TV call signs, or switch to land mobile, fixed, aviation, maritime or satellite earth stations.
 <!-- /coolcode:guide -->
 
+## Using both spectrum tools
+
+[Map the 3500–3650 MHz band around Halifax](https://coolcode.ca/spectrumatlas/?province=NS&lowKHz=3500000&highKHz=3650000&mhz=3550&city=halifax&km=25#map-label). The optional `mhz` parameter keeps the tuning point for a return trip to Spectrum Explorer. Only a single value inside the selected half-open transmit range is accepted. The full band is mapped. **Frequency** opens the tuned value or, for a normal search, the selected record’s transmit frequency or receive frequency. Public presets can travel with the link. Custom coordinates and typed searches stay out of it.
+
+Numbered map markers count distinct visible coordinates. Select a number to zoom in or **Fit matches** to bring all matching coordinates into view. The list, comparison bars and CSV use the selected filters regardless of viewport. Zooming has no effect on which rows are exported. The background switch controls requests for OpenStreetMap tiles.
+
+**Compare editions** searches either side of an old and new filing pair. In the changed group, choose a field to isolate differences such as reported structure height. A group may differ in several fields. The search and field choice affect the comparison list only. Use **Locate on map** and **Back to differences** to inspect the filed coordinates and return to the same entry. These changes describe published filings and cannot establish construction, removal or service coverage.
+
 ## Are these cell towers?
 
 The default file includes terrestrial spectrum sites. Choose **Mobile systems** for records explicitly labelled GSM, CDMA, HSPA, LTE, 5GNR or 5GDSS. Choose **Purpose-built tower** to restrict the structure as well. A building, utility pole or indoor installation can carry cellular equipment. The six separate radio authorization files lack those structure and technology fields. Choose broadcasting (AM/FM/TV), fixed, land mobile, aeronautical, maritime or satellite earth stations directly in the source selector. They are independent datasets and can overlap.

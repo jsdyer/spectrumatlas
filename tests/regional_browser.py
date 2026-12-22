@@ -25,6 +25,8 @@ def run():
                 assert page.locator('link[rel=icon]').get_attribute('href') == './spectrum.svg'
                 assert page.locator('.brand img').evaluate('img => img.naturalWidth > 0')
                 assert page.locator('#province option').count() == 13
+                assert page.locator('#location-total').inner_text().endswith('British Columbia')
+                assert not page.locator('#fit-results').is_disabled()
                 page.locator('#nearby-city').select_option('nu')
                 page.wait_for_function("document.getElementById('message').textContent.includes('nearest first')")
                 assert page.locator('#province').input_value() == 'NU'
@@ -46,7 +48,7 @@ def run():
                 page.locator('#results button').first.wait_for()
                 city = page.locator('#nearby-city').bounding_box()
                 assert city['y'] >= 0 and city['y'] + city['height'] < 844
-                page.locator('#nearby-city').select_option('halifax')
+                page.locator('[data-city=halifax]').click()
                 page.wait_for_function("""() => document.querySelector('#message').textContent.includes('nearest first')
                     && document.querySelector('#results-label').textContent.includes('Halifax')""")
                 page.get_by_role('link', name='View matching records').click()
@@ -201,6 +203,13 @@ def run():
                 page.select_option('#kind','fixed')
                 page.wait_for_function("document.getElementById('message').textContent.includes('records in this extract')")
                 assert page.locator('#changes').is_hidden()
+                page.goto(base+'?province=NS&lowKHz=76000&highKHz=108000&mhz=100&kind=broadcast&city=halifax&km=25#map-label')
+                page.wait_for_selector('#return-band')
+                assert 'mhz=100&province=NS&kind=broadcast&city=halifax&km=25#lookup' in page.locator('#return-band').get_attribute('href')
+                assert '76 MHz' in page.inner_text('#map-range')
+                page.click('#drop-band')
+                assert page.locator('#map-band').is_hidden()
+                assert 'mhz=' not in page.url
                 page.goto(base+'examples/halifax/')
                 assert 'Bell' in page.inner_text('main')
                 assert page.locator('link[rel=icon]').get_attribute('href') == '../../spectrum.svg'

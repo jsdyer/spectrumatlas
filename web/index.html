@@ -4,54 +4,58 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Find Canadian cell sites by carrier, 4G or 5G technology and structure. Compare two ISED editions near you or explore broadcasting, aeronautical, maritime, fixed, land mobile and satellite radio authorizations.">
-  <meta name="theme-color" content="#191432">
+  <meta name="theme-color" content="#fbf1de">
   <link rel="icon" href="./spectrum.svg" type="image/svg+xml">
   <title>Spectrum Atlas · Canadian Cell Sites and Radio Licences · CoolCode</title>
   <link rel="stylesheet" href="./leaflet.css">
   <link rel="stylesheet" href="./style.css?v=editions">
+  <link rel="stylesheet" href="./signal.css">
+  <link rel="stylesheet" href="./changes.css">
+  <link rel="stylesheet" href="./clusters.css">
+  <link rel="stylesheet" href="./atlas.css">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs?v=editions"></script>
+  <script type="module" src="./app.mjs?v=valley"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
-<body>
-  <header><nav aria-label="Site"><a class="brand" href="./"><img width="44" height="44" src="./spectrum.svg" alt="">Spectrum Atlas</a><a href="https://coolcode.ca/">CoolCode.ca</a><a href="https://github.com/jsdyer/spectrumatlas">Source ↗</a></nav></header>
+<body data-no-coolcode-discovery>
+  <a class="skip-map" href="#controls">Skip to search</a>
+  <header class="mast">
+  <div class="mast-inner">
+    <nav class="pair" aria-label="Canadian spectrum tools"><a href="https://coolcode.ca/spectrum-explorer/" id="companion" referrerpolicy="no-referrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3m1-4v8M10 3v18m4-15v12m4-9v6m2-3h2"/></svg><span>Frequency</span></a><a href="#map-label" aria-current="page" class="brand"><img width="24" height="24" src="./spectrum.svg" alt=""><span>Site map</span></a></nav>
+    <h1 id="title">Spectrum Atlas</h1>
+    <p class="description">Find cell sites, broadcast towers and other radio antennas by place or licence holder.</p>
+    <nav class="quick" aria-label="Jump to"><a href="#results-label">Locations</a><a href="#compare" id="comparison-link">Licence holders</a><a href="#field-notes">Local examples</a></nav>
+  </div>
+</header>
   <main>
-    <section class="hero" aria-labelledby="title">
-      <div><p class="eyebrow">Canadian radio licences</p><h1 id="title">Is that a <span>cell tower?</span></h1>
-      <p>A dot on the map can mark a tower, a rooftop, a pole or even indoor equipment. Choose a city to see where licence holders reported antennas to Innovation, Science and Economic Development Canada (ISED).</p>
-      <p class="source" id="source-date">Loading extract dates…</p></div>
-      <img class="sites" src="./sites.svg" width="440" height="216" alt="">
-    </section>
-    <nav class="examples" aria-label="Try a search">
-      <a href="?city=langley#compare">What carries the antennas in Langley?</a>
-      <a href="?city=halifax&amp;provider=Bell#compare">Bell around Halifax</a>
-      <a href="?city=qc&amp;provider=Vid%C3%A9otron#compare">Vidéotron in Montréal</a>
-      <a href="?province=NS&amp;lowKHz=3500000&amp;highKHz=3650000&amp;city=halifax&amp;km=25#compare">Who uses the 3500 MHz band near Halifax?</a>
-      <a href="?province=NS&amp;lowKHz=3500000&amp;highKHz=3650000&amp;city=halifax&amp;km=25#changes">What changed near Halifax at 3,500 MHz?</a>
-      <a href="?city=on&amp;tech=5G&amp;structure=R#compare">Toronto rooftop and building 5G</a>
-    </nav>
+    <div class="map-search">
     <fieldset class="controls" id="controls" disabled>
+      <div class="control-head"><h2>Find a site</h2><button type="button" id="reset">Clear filters</button></div>
       <div class="start-area">
-        <label>Find records near a city<select id="nearby-city"><option value="">Choose a city</option><optgroup label="Alberta"><option value="ab">Edmonton</option></optgroup><optgroup label="Manitoba"><option value="mb">Winnipeg</option></optgroup><optgroup label="New Brunswick"><option value="nb">Fredericton</option></optgroup><optgroup label="Newfoundland and Labrador"><option value="nl">St. John’s</option></optgroup><optgroup label="Northwest Territories"><option value="nt">Yellowknife</option></optgroup><optgroup label="Nunavut"><option value="nu">Iqaluit</option></optgroup><optgroup label="Ontario"><option value="on">Toronto</option></optgroup><optgroup label="Prince Edward Island"><option value="pe">Charlottetown</option></optgroup><optgroup label="Quebec"><option value="qc">Montréal</option></optgroup><optgroup label="Saskatchewan"><option value="sk">Regina</option></optgroup><optgroup label="Yukon"><option value="yt">Whitehorse</option></optgroup><optgroup label="British Columbia"><option value="vancouver">Vancouver</option><option value="langley">Langley</option><option value="victoria">Victoria</option><option value="kelowna">Kelowna</option></optgroup><optgroup label="Nova Scotia"><option value="halifax">Halifax</option><option value="sydney">Sydney</option><option value="yarmouth">Yarmouth</option></optgroup></select></label>
+        <label>City or town<select id="nearby-city"><option value="">Choose a city</option><optgroup label="Alberta"><option value="ab">Edmonton</option></optgroup><optgroup label="Manitoba"><option value="mb">Winnipeg</option></optgroup><optgroup label="New Brunswick"><option value="nb">Fredericton</option></optgroup><optgroup label="Newfoundland and Labrador"><option value="nl">St. John’s</option></optgroup><optgroup label="Northwest Territories"><option value="nt">Yellowknife</option></optgroup><optgroup label="Nunavut"><option value="nu">Iqaluit</option></optgroup><optgroup label="Ontario"><option value="on">Toronto</option></optgroup><optgroup label="Prince Edward Island"><option value="pe">Charlottetown</option></optgroup><optgroup label="Quebec"><option value="qc">Montréal</option></optgroup><optgroup label="Saskatchewan"><option value="sk">Regina</option></optgroup><optgroup label="Yukon"><option value="yt">Whitehorse</option></optgroup><optgroup label="British Columbia"><option value="vancouver">Vancouver</option><option value="langley">Langley</option><option value="victoria">Victoria</option><option value="kelowna">Kelowna</option></optgroup><optgroup label="Nova Scotia"><option value="halifax">Halifax</option><option value="sydney">Sydney</option><option value="yarmouth">Yarmouth</option></optgroup></select></label>
         <label>Radius (km)<input id="nearby-radius" type="number" min="0.1" max="1000" step="any" value="25"></label>
-        <a href="#compare">Compare locations ↓</a><a id="changes-jump" href="#changes" hidden>Compare editions ↓</a><a href="#results-label">View matching records ↓</a><a href="#map-label">Map ↓</a>
+        <div class="presets"><button type="button" data-city="langley">Langley</button><button type="button" data-city="halifax">Halifax</button><button type="button" data-city="on">Toronto</button><button type="button" data-city="qc">Montréal</button></div>
       </div>
-      <p class="message" id="message" aria-live="polite">Loading the extract manifest…</p>
       <div class="filters">
         <label>Province or territory<select id="province"><option value="AB">Alberta</option><option value="BC" selected>British Columbia</option><option value="MB">Manitoba</option><option value="NB">New Brunswick</option><option value="NL">Newfoundland and Labrador</option><option value="NS">Nova Scotia</option><option value="NT">Northwest Territories</option><option value="NU">Nunavut</option><option value="ON">Ontario</option><option value="PE">Prince Edward Island</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select></label>
-        <label>What to map<select id="kind"><option value="terrestrial">Cell sites and other spectrum sites</option><option value="fixed">Fixed radio authorizations</option><option value="broadcast">Broadcasting (AM, FM, TV)</option><option value="landmobile">Land mobile authorizations</option><option value="aero">Aeronautical authorizations</option><option value="maritime">Maritime authorizations</option><option value="satellite">Satellite earth stations</option></select></label>
-        <label>Provider or organization<select id="provider"></select></label>
-        <label>Exact licensee on file<select id="holder"></select></label>
+        <label>What to map<select id="kind"><option value="terrestrial">Spectrum sites</option><option value="fixed">Fixed radio</option><option value="broadcast">AM, FM &amp; TV</option><option value="landmobile">Land mobile</option><option value="aero">Aeronautical</option><option value="maritime">Maritime</option><option value="satellite">Earth stations</option></select></label>
       </div>
-      <p id="scope" class="muted"></p>
+      <a class="refine-link" href="#refinements">More filters ↓</a>
+    </fieldset>
+    <fieldset class="controls" id="refinements" disabled>
+      <h3>Refine the map</h3>
+      <div class="filters">
+        <label>Provider group<select id="provider"></select></label>
+        <label>Exact licensee<select id="holder"></select></label>
+      </div>
+      <label class="query">Search records<input id="query" type="search" placeholder="Place, holder, licence or call sign"></label>
       <div class="filters" id="facets">
-        <label id="tech-field">Radio technology<select id="tech"></select></label>
-        <label id="structure-field">What supports the equipment?<select id="structure"></select></label>
-        <label id="setting-field">Where is it installed?<select id="setting"></select></label>
+        <label id="tech-field">Technology<select id="tech"></select></label>
+        <label id="structure-field">Structure<select id="structure"></select></label>
+        <label id="setting-field">Setting<select id="setting"></select></label>
         <label id="status-field" hidden>Authorization status<select id="status"></select></label>
       </div>
-      <label class="query">Search within these records<input id="query" type="search" placeholder="Try a place, company, licence number or call sign"></label>
       <details id="advanced"><summary>Frequency range and coordinate search</summary>
       <div class="filters">
         <label><span id="low-label">Minimum frequency (MHz)</span><input id="minimum" type="number" step="any" min="0" placeholder="No minimum"></label>
@@ -74,29 +78,70 @@
         <p id="nearby-status" class="meta" role="status">Enter coordinates, choose a city or pick a centre on the map.</p>
       </form>
       </details>
-      <div class="actions">
-        <button type="button" id="export" class="primary" disabled>Export up to 10,000 matches</button>
-        <button type="button" id="reset">Clear filters</button>
+    </fieldset>
+        <section class="panel" aria-labelledby="map-label">
+          <div class="panel-head"><h2 id="map-label" tabindex="-1">Site map</h2><div class="map-actions"><span id="map-count" class="meta">Zoom to inspect sites</span><button type="button" id="pick-centre" aria-pressed="false" aria-controls="map" disabled>Pick centre</button></div></div>
+          <div id="map-band" hidden><span id="map-range"></span><a id="return-band" referrerpolicy="no-referrer"></a><button type="button" id="drop-band">Clear band</button></div>
+          <p id="map-instruction" class="map-instruction meta" role="status" hidden>Click a place on the map to set the search centre.</p>
+          <div id="position-key" hidden></div>
+          <div class="map-holder">
+          <div id="map" aria-label="Map of recorded radio sites"></div>
+          <button type="button" id="fit-results" disabled>Fit matches</button>
+          </div>
+          <div class="map-info"><strong id="location-total" aria-live="polite"></strong>
+      <p class="message" id="message" aria-live="polite">Loading the extract manifest…</p>
+          <div id="empty-view" hidden>Try a larger radius or fewer filters. <button id="empty-clear" type="button">Clear all filters</button></div>
+          <div class="map-links"><a id="compare-link" href="#compare">Compare locations ↓</a><a id="changes-jump" href="#changes" hidden>Compare editions ↓</a><a href="#results-label">View matching records</a></div></div>
+        </section>
+    </div>
+    <div class="file-info">      <div class="actions">
+        <button type="button" id="export" class="primary" disabled>Export CSV · up to 10,000</button>
+
         <a id="share" hidden>Link to these filters</a><span id="private-note" class="meta" hidden>Text and custom coordinates stay in this tab. Clear them to share the other filters.</span>
         <label class="toggle"><input id="basemap" type="checkbox" checked> OpenStreetMap background</label>
       </div>
-    </fieldset>
+      <p class="tile-note">With the background on, OpenStreetMap receives requests for the area in view.</p>
+      <p id="scope" class="muted"></p>
+      <p class="source" data-coolcode-data-date id="source-date">Loading extract dates…</p>
+      <p class="commit" data-coolcode-commitments>No CoolCode account · No ads · <a href="/about/#our-commitments">How CoolCode works</a></p>
+    </div>
     <details id="changes" class="panel summary" hidden>
-      <summary>What changed here? <span id="change-editions"></span></summary>
+      <summary>
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <path d="M3 20 20 10 37 20 20 30Z" fill="#d1e7dc" stroke="currentColor" stroke-width="2"/>
+          <path d="M3 26 20 36 37 26" stroke="currentColor" stroke-width="2"/>
+          <path d="M3 14 20 4 37 14 20 24Z" fill="var(--amber)" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span>What changed here?</span>
+        <span id="change-editions"></span>
+      </summary>
       <p id="change-status" role="status"></p>
       <button type="button" id="change-retry" hidden>Retry comparison</button>
       <div id="change-body" hidden>
-        <p id="change-scope" class="eyebrow"></p>
-        <h2 id="change-title"></h2>
+        <div class="change-intro">
+          <div>
+            <p id="change-scope" class="eyebrow"></p>
+            <h2 id="change-title"></h2>
+          </div>
+          <div class="actions"><a id="change-band" referrerpolicy="no-referrer" hidden></a><a id="change-share" hidden>Link to full comparison</a><a href="#controls">Adjust map filters ↑</a></div>
+        </div>
+        <p class="muted">Select a count to inspect the filings. Each group shares a licence and record ID. A new or missing ID can reflect a refiling. These records cannot date construction, removal or service changes.</p>
         <div id="change-filters" role="group" aria-label="Choose a change to inspect"></div>
-        <p class="muted">Each group shares a province or territory, licence number and record ID. Multiple radio rows can belong to one group. A new or absent ID can reflect a refiling. These counts cannot date construction, removal or service changes.</p>
-        <div class="actions"><a id="change-band" referrerpolicy="no-referrer" hidden></a><a id="change-share" hidden>Link to this comparison</a><a href="#controls">Adjust filters ↑</a></div>
+        <div id="change-tools" role="group" aria-label="Filter this list only">
+          <label for="change-find">Search either edition</label>
+          <input id="change-find" type="search" autocomplete="off" spellcheck="false" placeholder="Place, licensee, licence or ID" aria-controls="change-list">
+          <label>Which field changed?
+            <select id="change-field" aria-controls="change-list"></select>
+          </label>
+          <button type="button" id="change-clear">Reset list</button>
+        </div>
         <div id="change-page" role="status" tabindex="-1"></div>
         <div id="change-list"></div>
-        <div id="change-nav" class="actions"><button id="change-prev" type="button">Previous</button><button id="change-next" type="button">Next</button></div>
+        <div id="change-nav" class="actions"><button id="change-prev" type="button">Previous</button><span id="change-progress"></span><button id="change-next" type="button">Next</button></div>
         <details class="comparison-notes"><summary>How are the two files compared?</summary>
           <p>We compare the <a href="https://github.com/jsdyer/spectrumatlas/blob/main/retained/source.json">archived ISED terrestrial extract</a> with the <a href="./manifest.json">current map edition</a>. The dates come from the files inside ISED’s ZIP archives. They are separate from the last-change dates on individual rows.</p>
           <p>We match the full regional files before filtering. A group appears if at least one row in either edition meets all your filters. Open a group to see both editions, including values that now fall outside the search. Coordinate differences may reflect corrections, rounding or reused IDs.</p>
+          <p>One group can appear under several fields. Field counts and group totals follow the map filters. Searching this list or choosing a field leaves the map and the link to the full comparison unchanged.</p>
           <p>We check the fields shown here, including repeated rows and reported dates. Row order does not matter. A group may change only in how often the same information appears. Exact rows can be downloaded for each group. The regular map and its main export still show only the later edition.</p>
         </details>
       </div>
@@ -110,7 +155,7 @@
         <div><h3 id="type-heading"></h3><div id="types"></div></div>
       </div>
       <p class="muted">Select a bar to narrow the search. Select it again to remove that filter. A coordinate can appear in several bars. Nearby points can also describe the same installation.</p>
-      <div class="actions"><a href="#map-label">See the map ↓</a><a href="#results-label">Browse locations ↓</a><a href="#detail">Explain the selected frequencies ↓</a><a href="#controls">Change filters ↑</a></div>
+      <div class="actions"><a href="#map-label">See the map ↑</a><a href="#results-label">Browse locations ↓</a><a href="#detail">Explain the selected frequencies ↓</a><a href="#controls">Change filters ↑</a></div>
     </section>
     <div class="workspace">
       <section class="panel" aria-labelledby="results-label">
@@ -119,15 +164,19 @@
         <div class="pagination"><button id="previous" type="button" disabled>Previous</button><span id="page"></span><button id="next" type="button" disabled>Next</button></div>
       </section>
       <div class="map-pane">
-        <section class="panel" aria-labelledby="map-label">
-          <div class="panel-head"><h2 id="map-label">Mapped coordinates</h2><div class="map-actions"><span id="map-count" class="meta">Zoom to inspect sites</span><button type="button" id="pick-centre" aria-pressed="false" aria-controls="map" disabled>Pick search centre</button></div></div>
-          <p id="map-instruction" class="map-instruction meta" role="status" hidden>Click a place on the map to set the search centre.</p>
-          <div id="position-key" hidden></div>
-          <div id="map" aria-label="Map of recorded radio sites"></div>
-        </section>
         <article tabindex="-1" id="detail" class="panel detail" aria-label="Record details"><p class="muted">Select a result to inspect its frequencies and coordinates.</p></article>
       </div>
     </div>
+    <section id="field-notes"><h2>Try a local search</h2>
+    <nav class="examples" aria-label="Try a search">
+      <a href="?city=langley#compare">What carries the antennas in Langley?</a>
+      <a href="?city=halifax&amp;provider=Bell#compare">Bell around Halifax</a>
+      <a href="?city=qc&amp;provider=Vid%C3%A9otron#compare">Vidéotron in Montréal</a>
+      <a href="?province=NS&amp;lowKHz=3500000&amp;highKHz=3650000&amp;city=halifax&amp;km=25#compare">Who uses the 3500 MHz band near Halifax?</a>
+      <a href="?province=NS&amp;lowKHz=3500000&amp;highKHz=3650000&amp;city=halifax&amp;km=25#changes">What changed near Halifax at 3,500 MHz?</a>
+      <a href="?city=on&amp;tech=5G&amp;structure=R#compare">Toronto rooftop and building 5G</a>
+    </nav>
+    </section>
     <details class="notice" id="import-details" hidden><summary>How many ISED records made it onto the map?</summary>
       <p id="import-totals"></p>
       <p id="import-exclusions"></p>
@@ -147,6 +196,6 @@
     <p class="notice">Typed search text and custom coordinates stay in this tab. Links include public filters and city presets. When the map background is on, OpenStreetMap receives requests for the area in view.</p>
     <p class="notice">Authorizations and submitted site records describe published technical parameters. Entries may share a site, and coordinates are as reported. This map does not measure reception, coverage, live transmissions, or paths between radios.</p>
   </main>
-  <footer><a href="https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/download-sms-data">ISED Spectrum Management System downloads</a> · <a href="https://ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/tafl_description_ltaf.pdf">Radio authorization field descriptions</a> · Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>. <a href="https://coolcode.ca/report/?tool=spectrumatlas" referrerpolicy="no-referrer">Report an issue</a></footer>
+  <footer><a href="https://coolcode.ca/">CoolCode</a> · <a href="https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/download-sms-data">ISED Spectrum Management System downloads</a> · <a href="https://ised-isde.canada.ca/site/spectrum-management-system/sites/default/files/attachments/2022/tafl_description_ltaf.pdf">Radio authorization field descriptions</a> · Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>. <a href="https://coolcode.ca/report/?tool=spectrumatlas" referrerpolicy="no-referrer">Report an issue</a></footer>
 </body>
 </html>
