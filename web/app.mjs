@@ -1,5 +1,5 @@
-import {rowPredicate} from './history.mjs';
-import {comparison} from './comparison.mjs?v=valley';
+import {rowPredicate} from './history.mjs?v=filings';
+import {comparison} from './comparison.mjs?v=filings';
 import {tunedMHz,returnURL} from './companion.mjs';
 import {drawLocations} from './clusters.mjs';
 import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, positionGroups, positionCounts, allocationAt, explorerURL} from './search.mjs?v=bands';

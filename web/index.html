@@ -10,11 +10,11 @@
   <link rel="stylesheet" href="./leaflet.css">
   <link rel="stylesheet" href="./style.css?v=editions">
   <link rel="stylesheet" href="./signal.css">
-  <link rel="stylesheet" href="./changes.css">
+  <link rel="stylesheet" href="./changes.css?v=filings">
   <link rel="stylesheet" href="./clusters.css">
   <link rel="stylesheet" href="./atlas.css">
   <script defer src="./leaflet.js"></script>
-  <script type="module" src="./app.mjs?v=valley"></script>
+  <script type="module" src="./app.mjs?v=filings"></script>
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/spectrumatlas/">
 </head>
@@ -125,8 +125,12 @@
           </div>
           <div class="actions"><a id="change-band" referrerpolicy="no-referrer" hidden></a><a id="change-share" hidden>Link to full comparison</a><a href="#controls">Adjust map filters ↑</a></div>
         </div>
-        <p class="muted">Select a count to inspect the filings. Each group shares a licence and record ID. A new or missing ID can reflect a refiling. These records cannot date construction, removal or service changes.</p>
+        <p class="muted">Select a count to inspect the filings. Each group shares a licence number and Site Record ID. A licensee can change the ID during a correction, so one correction can appear as both a new and an absent filing. These records cannot date construction, removal or service changes.</p>
         <div id="change-filters" role="group" aria-label="Choose a change to inspect"></div>
+        <div id="change-overlap" class="actions" hidden>
+          <p class="muted" id="change-description"></p>
+          <button type="button" id="change-pairs" aria-controls="change-list" aria-pressed="false">Inspect matching groups</button>
+        </div>
         <div id="change-tools" role="group" aria-label="Filter this list only">
           <label for="change-find">Search either edition</label>
           <input id="change-find" type="search" autocomplete="off" spellcheck="false" placeholder="Place, licensee, licence or ID" aria-controls="change-list">
@@ -139,6 +143,8 @@
         <div id="change-list"></div>
         <div id="change-nav" class="actions"><button id="change-prev" type="button">Previous</button><span id="change-progress"></span><button id="change-next" type="button">Next</button></div>
         <details class="comparison-notes"><summary>How are the two files compared?</summary>
+          <p>The licensee assigns the <a href="https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/text-format-spectrum-licence-site-data-upload">Site Record ID (field R)</a>. ISED Spectrum Licensing explained on December 23, 2026 that a correction replaces the whole record. The licensee decides whether to keep the ID, even for a coordinate correction.</p>
+          <p>We also look for one-to-one matches between newly listed and now absent groups in the map selection. We compare all rows, including repeats, ignoring only the ID and last change date. We exclude ambiguous matches and groups missing a licence number or ID. A coordinate edit will prevent an exact match. The check runs on up to 20,000 rows across those two categories. It leaves all counts unchanged.</p>
           <p>We compare the <a href="https://github.com/jsdyer/spectrumatlas/blob/main/retained/source.json">archived ISED terrestrial extract</a> with the <a href="./manifest.json">current map edition</a>. The dates come from the files inside ISED’s ZIP archives. They are separate from the last-change dates on individual rows.</p>
           <p>We match the full regional files before filtering. A group appears if at least one row in either edition meets all your filters. Open a group to see both editions, including values that now fall outside the search. Coordinate differences may reflect corrections, rounding or reused IDs.</p>
           <p>One group can appear under several fields. Field counts and group totals follow the map filters. Searching this list or choosing a field leaves the map and the link to the full comparison unchanged.</p>

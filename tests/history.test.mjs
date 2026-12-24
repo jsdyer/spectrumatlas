@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {changedFields,expandGroup,selectChanges,terrestrialLink,verifyEdition} from '../web/history.mjs';
+import {changedFields,expandGroup,matchingDescriptions,selectChanges,terrestrialLink,verifyEdition} from '../web/history.mjs';
 import {parseNearby,txRange} from '../web/search.mjs';
 
 const source={kind:'terrestrial',province:'NS',count:2,extractDate:'2026-12-01',csvSha256:'current'};
@@ -34,6 +34,25 @@ test('a disappeared ID can match only the earlier name and frequency',()=>{
 test('duplicate count changes do not become equipment changes',()=>{
   const r=row(44.66,3515,7);
   assert.deepEqual(changedFields([r,r],[r]),['Repeated row counts']);
+});
+test('description pairs ignore only IDs, date and row order while keeping both groups',()=>{
+  const absent={kind:'absent',start:0,end:2,ids:[]};
+  const added={kind:'added',start:2,end:2,ids:[0,1]};
+  const earlier={index,rows:[row(44,3500,3),row(44,3550,3)]};
+  const later={index:[...index,'Bell Mobility Inc.','2026-11-29'],rows:[row(44,3550,7),row(44,3500,7)]};
+  for (const r of later.rows) { r[5]=8; r[11]=9; }
+  const check=(items=[added,absent])=>matchingDescriptions(items,earlier,later);
+  assert.deepEqual([...check()],[[absent,'J4567'],[added,'J1234']]);
+  assert.equal(check([added,absent,{...added}]).size,0);
+  assert.equal(check([added,absent,{...absent}]).size,0);
+  assert.equal(check([absent,{...added,ids:[0,1,0]}]).size,0);
+  assert.equal(check([{...absent,end:20001},added]),null);
+  for (const [field,value] of [[0,44.01],[6,3],[6,0],[7,0],[7,3]]) {
+    const original=later.rows[0][field];
+    for (const r of later.rows) r[field]=value;
+    assert.equal(check().size,0);
+    for (const r of later.rows) r[field]=original;
+  }
 });
 test('compare identifiers, dates, coverage, row references and digest identifiers',()=>{
   verifyEdition(data,source,archive);

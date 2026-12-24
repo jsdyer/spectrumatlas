@@ -34,6 +34,14 @@ For each province or territory we group by the submitted licence number and reco
 
 The build matches whole regional groups first. Your browser then selects each group with at least one row that matches all active filters in either edition. Both columns show the entire group, even values outside a selected radius or band. The CSV below each table has both editions and preserves repeated rows. **Coordinates differ** is a subset of **Changed**. Dashed and solid rings on the map show the two sets of positions. Select the band link for the provincial allocation at the lower edge, or any TX centre for its own allocation in Spectrum Explorer. The links pass only frequency, terrestrial source and province. Custom coordinates and search text stay in the browser. The comparison downloads one additional regional file when opened, with its uncompressed size shown in the heading.
 
+### What can a different ID mean?
+
+ISED Spectrum Licensing clarified on December 23, 2026 that a correction replaces the whole record. The licensee decides whether to keep the [Site Record ID (field R)](https://ised-isde.canada.ca/site/spectrum-management-system/en/spectrum-management-system-data/text-format-spectrum-licence-site-data-upload), even when correcting coordinates. One correction can therefore appear in both **Newly listed** and **Now absent**.
+
+In the Halifax example above, **440 pairs** matched on every field in Spectrum Atlas after setting aside the ID and last change date. Each pair includes one of the 454 absent groups and one of the 574 newly listed groups. **Inspect matching groups** shows both sides separately. This cannot establish a common installation or explain why a filing changed.
+
+The check compares whole groups within the map selection, before list search. We require an exact, one-to-one match including licence, coordinates, row combinations and repeats. We skip missing licences or IDs, ambiguous matches and selections exceeding 20,000 rows across the two categories. A change in coordinates prevents a match. The original categories and counts stand. Each group CSV includes its comparison status and a note on ID continuity.
+
 ### Reproduce the historical edition
 
 The [ISED site data ZIP archived on 14 September 2026](https://web.archive.org/web/20260914212819id_/https://www.ic.gc.ca/engineering/SMS_TAFL_Files/Site_Data_Extract_FX.zip) contains the **1 September 2026** CSV. The [source report](retained/source.json) records the URL, both SHA-256 checksums, and a full accounting of the 1,909,297 rows. The importer retained 1,909,257 mapped rows and excluded 40 without station details. The four repaired rows are included in the mapped count. The compressed baseline contains the same public columns as the map. The raw archive includes unrelated contact fields and must stay outside the repository.

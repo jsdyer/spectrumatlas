@@ -81,6 +81,38 @@ export function expandGroup(item, data, current) {
   ];
 }
 
+// A secondary check within the map selection. Never conflate identical
+// descriptions with a persistent installation or alter the primary counts.
+export function matchingDescriptions(items, data, current) {
+  let rows=0;
+  for (const item of items) {
+    if (item.kind!=='changed') rows+=item.end-item.start+item.ids.length;
+  }
+  // Skip the entire check instead of sampling and creating false uniqueness.
+  if (rows>20000) return null;
+  const earlier=new Map(), later=new Map();
+  for (const item of items) {
+    if (item.kind==='changed') continue;
+    const [before,after]=expandGroup(item,data,current);
+    const group=before.length ? before : after;
+    const index=before.length ? earlier : later;
+    const id=group[0][7];
+    if (!group[0][6] || !id) continue;
+    // Keep licence, exact coordinates, duplicate rows and field combinations.
+    // Omit only Site Record ID (7) and last change date (11).
+    const key=group.map(row=>JSON.stringify(row.filter((_,i)=>i!==7 && i!==11))).sort().join('\n');
+    index.set(key,index.has(key) ? null : {item,id});
+  }
+  const pairs=new Map();
+  for (const [key,old] of earlier) {
+    const recent=later.get(key);
+    if (!old || !recent || old.id===recent.id) continue;
+    pairs.set(old.item,recent.id);
+    pairs.set(recent.item,old.id);
+  }
+  return pairs;
+}
+
 // Comparing row sets separately from repeated counts makes duplicates visible.
 export function changedFields(before, after) {
   if (!before.length || !after.length) return [];

@@ -74,6 +74,13 @@
   height:.38rem;display:block;margin-top:.4rem;border-radius:.4rem;
   background:linear-gradient(to right,var(--delta) var(--amount),#dde6e4 var(--amount));
 }
+#changes #change-overlap {
+  padding:.8rem 1rem;margin-bottom:1rem;border-left:3px solid var(--teal);
+  background:#edf6f2;border-radius:.25rem;
+}
+#changes #change-description {flex:1 1 24rem;margin:0}
+#change-description strong {color:var(--ink)}
+#changes #change-pairs[aria-pressed="true"] {background:var(--teal);color:white}
 #change-tools {
   display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:.25rem .7rem;align-items:end;
 }

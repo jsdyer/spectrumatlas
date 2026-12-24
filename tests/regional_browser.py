@@ -176,6 +176,12 @@ def run():
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 if manifest['imports']['terrestrial']['extractDate']=='2026-12-01':
                     assert page.locator('#change-filters b').all_text_contents()==['574','281','454','0']
+                    assert '440 pairs match under different IDs' in page.inner_text('#change-description')
+                    page.click('#change-pairs')
+                    assert '1–6 of 880' in page.inner_text('#change-page')
+                    assert page.locator('.change-entry .badge').all_text_contents()==['Now absent','Newly listed']*3
+                    assert 'in the other edition' in page.locator('.change-entry').first.inner_text()
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     page.click('#change-filters .delta-changed')
                     entry=page.locator('.change-entry').first
                     assert 'J0988' in entry.inner_text()
@@ -186,11 +192,13 @@ def run():
                         entry.get_by_role('button',name='Download this group (CSV)').click()
                     csv=download.value.path().read_text()
                     assert '2026-09-01' in csv and '2026-12-01' in csv and 'J0988' in csv
+                    assert 'record_id_note' in csv and 'licensee may change the Site Record ID' in csv
                     page.click('#change-next')
                     assert '6–10' in page.inner_text('#change-page')
                 page.fill('#query','___unknown___')
                 page.wait_for_function("document.getElementById('change-title').textContent.startsWith('0 ')")
                 assert page.locator('#change-share').is_hidden()
+                assert page.locator('#change-overlap').is_hidden()
                 page.route('**/changes-ns.json*',lambda route:route.fulfill(json={}))
                 page.goto('about:blank')
                 page.goto(link)

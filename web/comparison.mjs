@@ -1,11 +1,10 @@
-import {changedFields, expandGroup, selectChanges, terrestrialLink, verifyEdition} from './history.mjs';
+import {changedFields, expandGroup, matchingDescriptions, selectChanges, terrestrialLink, verifyEdition} from './history.mjs?v=filings';
 import {fields,findChanges,indexChanges} from './change-fields.mjs';
 import {describe,structures,settings,technologies} from './search.mjs?v=bands';
 
 const labels = {added:'Newly listed', changed:'Changed', absent:'Now absent', coordinates:'Coordinates differ'};
 const columns = ['latitude','longitude','tx_mhz','rx_mhz','place','licensee','licence','record_id','class_or_technology',
   'station_type','status','last_changed','setting','structure','structure_height_m','technology','tx_height_m','tx_direction'];
-const pageSize = 5;
 const count = n => n.toLocaleString('en-CA');
 const unique = (rows,format) => [...new Set(rows.map(format))];
 
@@ -14,6 +13,11 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
   let context, data, pending, selected, subset, currentPage, filter;
   const jump = get('changes-jump');
   const lookup=get('change-find'), picker=get('change-field'), clear=get('change-clear');
+  const inspect=get('change-pairs');
+  inspect.onclick=()=>{
+    lookup.value=picker.value='';
+    choose(filter==='pairs'?'':'pairs');
+  };
   let searchTimer, indexTimer, rendered;
   const byField=new Map(), normalized=new Map();
   lookup.oninput=()=>{
@@ -96,6 +100,21 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
     status.textContent='';
     get('change-body').hidden=false;
     selected=selectChanges(data,context);
+    const {added,absent}=selected.counts;
+    const overlap=get('change-overlap');
+    overlap.hidden=!(added && absent);
+    if (!overlap.hidden) {
+      selected.pairs=matchingDescriptions(selected.items,data,context);
+      const pairs=selected.pairs?.size/2;
+      inspect.hidden=!pairs;
+      const description=get('change-description');
+      if (!selected.pairs) description.textContent='Narrow the map filters to check for matching descriptions across different IDs (up to 20,000 newly listed and now absent rows combined).';
+      else if (!pairs) description.textContent='No unique pairs match across the two lists when we set aside the ID and last change date.';
+      else {
+        description.replaceChildren(make('strong',count(pairs)+(pairs===1?' pair matches':' pairs match')+' under different IDs. '),
+          'Each pair includes one newly listed and one now absent group. Every field in this comparison agrees except the ID and possibly the last change date. This alone cannot establish that the same equipment was involved.');
+      }
+    }
     rendered=context;
     const {range,scope,share} = context;
     get('change-title').textContent = count(selected.items.length)+' filing '+(selected.items.length===1?'group differs':'groups differ');
@@ -168,7 +187,9 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
   function choose(key) {
     clearTimeout(searchTimer);
     filter=key;
-    const matches=byField.get(picker.value) || (key ? selected.items.filter(item=>
+    inspect.setAttribute('aria-pressed',String(key==='pairs'));
+    inspect.textContent=key==='pairs'?'Show all differences':'Inspect matching groups';
+    const matches=key==='pairs' ? [...selected.pairs.keys()] : byField.get(picker.value) || (key ? selected.items.filter(item=>
       key==='coordinates' ? item.moved : item.kind===key) : selected.items);
     subset=findChanges(matches,data,context,lookup.value,normalized);
     clear.disabled=!(lookup.value || filter);
@@ -178,10 +199,11 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
 
   function page(n,focus=true) {
     currentPage=n;
+    const pageSize=filter==='pairs'?6:5;
     const start=n*pageSize, end=Math.min(start+pageSize,subset.length);
     const position=get('change-page');
     position.textContent = subset.length
-      ? [labels[filter] || 'All differences',picker.value,count(start+1)+'–'+count(end)+' of '+count(subset.length),
+      ? [filter==='pairs'?'Matching groups':labels[filter] || 'All differences',picker.value,count(start+1)+'–'+count(end)+' of '+count(subset.length),
         context.nearby && 'nearest first'].filter(Boolean).join(' · ')
       : selected.items.length ? 'No groups match this list. Reset the list or try another search.'
         : 'No differences match the map filters. Try another area or a wider frequency range.';
@@ -210,6 +232,7 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
     lead.append(make('span',labels[item.kind],'badge delta-'+item.kind),heading,
       make('span',[context.nearby && kilometres(item.distance),...changed].filter(Boolean).join(' · '),'change-fields'));
     host.append(lead);
+    if (selected.pairs?.has(item)) host.append(make('p','Record '+selected.pairs.get(item)+' in the other edition matches all displayed fields apart from the ID and last change date.','muted'));
     if (item.moved) host.append(make('p','Coordinates differ. This can reflect a correction, rounding or a reused ID. The record alone cannot establish a move.','coordinate-note'));
     const dates=[data.previous.extractDate,data.source.extractDate];
     const table=make('table');
@@ -272,8 +295,9 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
     const save=make('button','Download this group (CSV)');
     save.type='button';
     save.onclick=()=>{
-      const records=[['extract_date','province',...columns]];
-      sides.forEach((side,i)=>side.forEach(r=>records.push([dates[i],context.source.province,...r])));
+      const records=[['extract_date','province',...columns,'filing_group_status','record_id_note']];
+      sides.forEach((side,i)=>side.forEach(r=>records.push([dates[i],context.source.province,...r,
+        labels[item.kind],'The licensee may change the Site Record ID during a correction.'])));
       const blob=new Blob([records.map(r=>r.map(csv).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
       const a=make('a');
       a.download='spectrum-'+context.source.province+'-'+dates.join('-to-')+'.csv';
