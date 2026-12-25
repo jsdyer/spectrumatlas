@@ -1,4 +1,4 @@
-import {explorerURL} from './search.mjs?v=bands';
+import {explorerURL} from './search.mjs?v=columns1';
 
 // The public frequency is a bookmark inside a range. It never narrows the
 // Atlas TX predicate. Never copy arbitrary URL fields or entered coordinates.

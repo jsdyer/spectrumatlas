@@ -1,4 +1,5 @@
-import {distancesFrom, filterRecords, normalize, provider, techMatches, explorerURL} from './search.mjs?v=bands';
+import {field, hasWidth, recordAt} from './transfers.mjs';
+import {distancesFrom, filterRecords, normalize, provider, techMatches, explorerURL} from './search.mjs?v=columns1';
 
 export function terrestrialLink(province, mhz) {
   const url = new URL(explorerURL(province, mhz));
@@ -24,7 +25,7 @@ export function verifyEdition(data, source, archive) {
       || data.previous.extractDate !== archive.extractDate || data.previous.csvSha256 !== archive.csvSha256
       || data.pairs.length !== check.added + check.absent + check.changed
       || !['added','absent','changed','unchanged'].every(k => data.totals[k] === check[k])
-      || !data.rows.every(r => r.length === 18)) throw Error('Wrong edition');
+      || !hasWidth(data.rows,18)) throw Error('Wrong edition');
   let cursor = 0;
   const seen = new Uint8Array(source.count);
   for (const [a,b,ids] of data.pairs) {
@@ -41,14 +42,17 @@ export function verifyEdition(data, source, archive) {
 
 function changedPosition(old, start, end, later, ids) {
   const points = new Set();
-  for (let k=start;k<end;k++) points.add(old[k][0]+','+old[k][1]);
-  const recent = new Set(ids.map(n => later[n][0]+','+later[n][1]));
+  for (let k=start;k<end;k++) points.add(field(old,k,0)+','+field(old,k,1));
+  const recent = new Set(ids.map(n => field(later,n,0)+','+field(later,n,1)));
   return points.size !== recent.size || [...points].some(p => !recent.has(p));
 }
 
 export function selectChanges(data, {rows, matches, distances, nearby, options, chosen}) {
   const names = new Map();
-  for (const r of data.rows) if (!names.has(r[5])) names.set(r[5], provider(data.index[r[5]]));
+  for (let i=0;i<data.rows.length;i++) {
+    const owner=field(data.rows,i,5);
+    if (!names.has(owner)) names.set(owner,provider(data.index[owner]));
+  }
   const fields = options.terms.length ? data.index.map(normalize) : [];
   if (options.terms.length) for (const [id, name] of names) fields[id] = normalize(data.index[id]+' '+name);
   const then = nearby ? distancesFrom(data.rows,nearby) : undefined;
@@ -77,7 +81,7 @@ export function expandGroup(item, data, current) {
   const expand = (row,index) => [...row.slice(0,4), ...row.slice(4).map(i=>index[i])];
   return [
     data.rows.slice(item.start,item.end).map(r => expand(r,data.index)),
-    item.ids.map(id => expand(current.rows[id],current.index)),
+    item.ids.map(id => expand(recordAt(current.rows,id),current.index)),
   ];
 }
 

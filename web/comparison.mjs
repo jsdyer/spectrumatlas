@@ -1,6 +1,7 @@
-import {changedFields, expandGroup, matchingDescriptions, selectChanges, terrestrialLink, verifyEdition} from './history.mjs?v=filings';
-import {fields,findChanges,indexChanges} from './change-fields.mjs';
-import {describe,structures,settings,technologies} from './search.mjs?v=bands';
+import {readRegion, transfer} from './transfers.mjs';
+import {changedFields, expandGroup, matchingDescriptions, selectChanges, terrestrialLink, verifyEdition} from './history.mjs?v=columns1';
+import {fields,findChanges,indexChanges} from './change-fields.mjs?v=columns1';
+import {describe,structures,settings,technologies} from './search.mjs?v=columns1';
 
 const labels = {added:'Newly listed', changed:'Changed', absent:'Now absent', coordinates:'Coordinates differ'};
 const columns = ['latitude','longitude','tx_mhz','rx_mhz','place','licensee','licence','record_id','class_or_technology',
@@ -54,9 +55,11 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
     if (next.source.kind!=='terrestrial' || !next.archive) return;
     context=next;
     panel.hidden = jump.hidden = false;
-    const size = next.archive.regions[next.source.province].bytes;
+    const check = next.archive.regions[next.source.province];
+    const packed = transfer(check);
+    const size = packed?.bytes || check.bytes;
     get('change-editions').textContent = next.archive.extractDate+' → '+next.source.extractDate;
-    if (size) get('change-editions').append(make('span',' · '+(size/1e6).toLocaleString('en-CA',{maximumFractionDigits:1})+' MB uncompressed'));
+    if (size) get('change-editions').append(make('span',' · '+count(Math.ceil(size/1000))+(packed ? ' kB compressed' : ' kB uncompressed')));
     if (panel.open) refresh();
   }
 
@@ -76,14 +79,8 @@ export function comparison({get, make, csv, frequency, kilometres, locate, reset
       const check = archive.regions[source.province];
       pending = true;
       try {
-        const response = await fetch('./'+path+'?v='+check.sha256,{signal,referrerPolicy:'no-referrer'});
-        if (!response.ok) throw Error('Missing file');
-        const bytes = await response.arrayBuffer();
-        const hash = await crypto.subtle.digest('SHA-256',bytes);
-        if (Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==check.sha256)
-          throw Error('Mismatched file');
+        const payload = await readRegion(path, check, signal);
         if (signal.aborted) return;
-        const payload=JSON.parse(new TextDecoder().decode(bytes));
         verifyEdition(payload,source,archive);
         data=payload;
       } catch {

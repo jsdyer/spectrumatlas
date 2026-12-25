@@ -17,12 +17,14 @@ from urllib.request import Request, urlopen
 import zipfile
 
 if __package__:
+    from .transfers import publish_transfers
     from .examples import publish
     from .editions import publish_changes
     from .authorization_data import FILES as AUTH_FILES, read_archive
     from .site_rows import NUMBER, site_rows
     from .accounting import REVIEWED, compare, latest_imports, verify_output
 else:
+    from transfers import publish_transfers
     from examples import publish
     from editions import publish_changes
     from authorization_data import FILES as AUTH_FILES, read_archive
@@ -292,6 +294,7 @@ def main():
         map_engine(leaf, output)
         publish(output, shards, SOURCE)
         changes = publish_changes(output, imports['terrestrial'])
+        publish_transfers(output, shards, changes)
         (output / 'manifest.json').write_text(
             json.dumps({'built': date.today().isoformat(), 'source': SOURCE, 'imports': imports, 'shards': shards, 'changes': changes}, separators=(',', ':')),
             encoding='utf-8',

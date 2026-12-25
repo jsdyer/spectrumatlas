@@ -1,4 +1,5 @@
-import {normalize} from './search.mjs?v=bands';
+import {field} from './transfers.mjs';
+import {normalize} from './search.mjs?v=columns1';
 
 // Use the same names and order in the field picker and the detail table.
 // Coordinates are a single pair, so independent latitude/longitude sets
@@ -14,7 +15,7 @@ export const fields = new Map([
 // province is expensive and dictionary IDs are local to each file.
 function differs({start,end,ids}, earlier, later, key) {
   const read = (file,i) => {
-    const raw=file.rows[i][key];
+    const raw=field(file.rows,i,key);
     return key<4 ? raw : file.index[raw];
   };
   const first=read(earlier,start);
@@ -62,10 +63,9 @@ export function findChanges(items, earlier, later, query, normalized=new Map()) 
   const terms=normalize(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return items;
   function matches(file,i) {
-    const row=file.rows[i];
     return terms.every(term=>{
       for (let key=4;key<=7;key++) {
-        const text=file.index[row[key]];
+        const text=file.index[field(file.rows,i,key)];
         if (!normalized.has(text)) normalized.set(text,normalize(text));
         if (normalized.get(text).includes(term)) return true;
       }

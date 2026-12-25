@@ -1,3 +1,4 @@
+import {field, recordAt} from './transfers.mjs';
 const radians = Math.PI / 180;
 const earthRadiusKm = 6371.0088;
 const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
@@ -20,13 +21,15 @@ export function distancesFrom(rows, {lat, lng}) {
   const centreLat = lat * radians;
   const centreLng = lng * radians;
   const centreCos = Math.cos(centreLat);
-  return Float64Array.from(rows, row => {
-    const rowLat = row[0] * radians;
+  const result = new Float64Array(rows.length);
+  for (let i=0; i<rows.length; i++) {
+    const rowLat = field(rows,i,0) * radians;
     const sinLat = Math.sin((rowLat - centreLat) / 2);
-    const sinLng = Math.sin((row[1] * radians - centreLng) / 2);
+    const sinLng = Math.sin((field(rows,i,1) * radians - centreLng) / 2);
     const h = sinLat * sinLat + centreCos * Math.cos(rowLat) * sinLng * sinLng;
-    return 2 * earthRadiusKm * Math.asin(Math.sqrt(Math.min(1, h)));
-  });
+    result[i] = 2 * earthRadiusKm * Math.asin(Math.sqrt(Math.min(1, h)));
+  }
+  return result;
 }
 
 export function filterRecords(rows, fields, {terms, minimum, maximum, radius, distances, txOnly=false, accepts}) {
@@ -34,7 +37,8 @@ export function filterRecords(rows, fields, {terms, minimum, maximum, radius, di
   const matches = [];
   for (let i = 0; i < rows.length; i++) {
     if (distances && distances[i] > radius) continue;
-    const row = rows[i];
+    if (!accepts && !txOnly && !boundedFrequency && !terms.length) {matches.push(i); continue;}
+    const row = recordAt(rows,i);
     if (accepts && !accepts(row)) continue;
     const tx = row[2], rx = row[3];
     if (txOnly && !(Number.isFinite(tx) && tx>=minimum && tx<maximum)) continue;
@@ -107,7 +111,7 @@ export function techMatches(code, wanted) {
 export function positionGroups(rows, matches) {
   const groups = new Map();
   for (const id of matches) {
-    const row = rows[id], key = row[0] + ',' + row[1];
+    const key = field(rows,id,0) + ',' + field(rows,id,1);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(id);
   }

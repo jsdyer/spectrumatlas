@@ -18,11 +18,15 @@ def run():
                 browser = playwright.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
                 page = browser.new_page(viewport={'width': 1240, 'height': 900})
                 errors = []
+                files = []
+                page.on('request', lambda request: files.append(request.url.split('?')[0].split('/')[-1]))
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.route('https://tile.openstreetmap.org/**', lambda route: route.abort())
                 page.goto(f'http://127.0.0.1:{server.server_port}/')
                 page.locator('#results li').first.wait_for()
                 assert page.locator('link[rel=icon]').get_attribute('href') == './spectrum.svg'
+                assert 'terrestrial-bc.columns.gz' in files and 'terrestrial-bc.json' not in files
+                assert not any(name.startswith('changes-') for name in files)
                 assert page.locator('.brand img').evaluate('img => img.naturalWidth > 0')
                 assert page.locator('#province option').count() == 13
                 assert page.locator('#location-total').inner_text().endswith('British Columbia')
@@ -40,6 +44,8 @@ def run():
                 page.locator('#province').select_option('ON')
                 page.wait_for_function("document.getElementById('message').textContent.includes('records in this extract')", timeout=90000)
                 assert page.locator('#results li').count() == 20
+                assert 'terrestrial-on.columns.gz' in files and 'terrestrial-on.json' not in files
+                assert not any(name.startswith('changes-') for name in files)
                 assert not page.locator('#nearby-coordinates').input_value()
                 page.screenshot(path=directory/'desktop.png', full_page=True)
                 page.set_viewport_size({'width': 390, 'height': 844})
@@ -199,13 +205,14 @@ def run():
                 page.wait_for_function("document.getElementById('change-title').textContent.startsWith('0 ')")
                 assert page.locator('#change-share').is_hidden()
                 assert page.locator('#change-overlap').is_hidden()
-                page.route('**/changes-ns.json*',lambda route:route.fulfill(json={}))
+                change_file=manifest['changes']['regions']['NS'].get('packed',{}).get('file','changes-ns.json')
+                page.route('**/'+change_file+'*',lambda route:route.fulfill(json={}))
                 page.goto('about:blank')
                 page.goto(link)
                 page.wait_for_selector('#change-retry')
                 assert page.locator('#change-body').is_hidden()
                 assert page.locator('#results button').count() > 0
-                page.unroute('**/changes-ns.json*')
+                page.unroute('**/'+change_file+'*')
                 page.click('#change-retry')
                 page.wait_for_selector('#change-title')
                 page.select_option('#kind','fixed')
@@ -223,6 +230,13 @@ def run():
                 assert page.locator('link[rel=icon]').get_attribute('href') == '../../spectrum.svg'
                 assert page.locator('.brand img').evaluate('img => img.naturalWidth > 0')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                # Browsers without native gzip streams can use the original JSON.
+                page.add_init_script('window.DecompressionStream = undefined')
+                files.clear()
+                page.goto(base+'?region=NS')
+                page.wait_for_selector('#results button')
+                assert 'terrestrial-ns.json' in files
+                assert 'terrestrial-ns.columns.gz' not in files
                 assert not errors, errors
                 browser.close()
         finally:

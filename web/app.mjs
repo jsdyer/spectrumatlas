@@ -1,8 +1,9 @@
-import {rowPredicate} from './history.mjs?v=filings';
-import {comparison} from './comparison.mjs?v=filings';
-import {tunedMHz,returnURL} from './companion.mjs';
-import {drawLocations} from './clusters.mjs';
-import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, positionGroups, positionCounts, allocationAt, explorerURL} from './search.mjs?v=bands';
+import {field, hasWidth, readRegion, recordAt, transfer} from './transfers.mjs';
+import {rowPredicate} from './history.mjs?v=columns1';
+import {comparison} from './comparison.mjs?v=columns1';
+import {tunedMHz,returnURL} from './companion.mjs?v=columns1';
+import {drawLocations} from './clusters.mjs?v=columns1';
+import {distancesFrom, filterRecords, normalize, parseNearby, linkedBand, txRange, provider, structures, settings, technologies, describe, positionGroups, positionCounts, allocationAt, explorerURL} from './search.mjs?v=columns1';
 
 const get = name => document.getElementById(name);
 const make = (tag, text, css = '') => {
@@ -162,7 +163,7 @@ function mapSummary(){
 
 function updateCompanion(range) {
   const exact=tunedMHz(initial,range);
-  const row=rows[selection];
+  const row=recordAt(rows,selection);
   const mhz=exact ?? range?.minimum ?? row?.[2] ?? row?.[3];
   const city=nearby?.label && get('nearby-city').value;
   const companion=get('companion');
@@ -226,7 +227,7 @@ function frequencyGuide(province,tx,rx) {
 function renderDetail() {
   selectedPoint.clearLayers();
   const detail = get('detail');
-  const record = rows[selection];
+  const record = recordAt(rows,selection);
   if (!record) {
     detail.replaceChildren(make('p', 'Select a result to inspect its frequencies and coordinates.', 'muted'));
     return;
@@ -258,7 +259,7 @@ function renderDetail() {
   const start=Math.floor(offset/40)*40;
   let ordinal=start;
   for(const id of ids.slice(start,start+40)){
-    const r=rows[id];
+    const r=recordAt(rows,id);
     picker.add(new Option([(++ordinal)+'. '+company(r),direction(r),bands(r),summary(r),'#'+value(r,7)].filter(Boolean).join(' · '),String(id)));
   }
   picker.value=String(selection);
@@ -286,9 +287,9 @@ function renderDetail() {
 function show(id, centre = false) {
   selection = id;
   if (id!==undefined && !bandMode) updateCompanion(null);
-  if (id!==undefined) page=Math.floor(positions.indexOf(groups.get(keyOf(rows[id])))/perPage);
+  if (id!==undefined) page=Math.floor(positions.indexOf(groups.get(keyOf(recordAt(rows,id))))/perPage);
   renderDetail();
-  if (centre) map.setView(rows[id].slice(0, 2), Math.max(map.getZoom(), 10));
+  if (centre) map.setView(recordAt(rows,id).slice(0, 2), Math.max(map.getZoom(), 10));
   renderList();
   if (id!==undefined && centre) get('detail').focus();
 }
@@ -298,11 +299,11 @@ function renderList() {
   list.replaceChildren();
   for (const ids of positions.slice(page * perPage, (page + 1) * perPage)) {
     const id = ids[0];
-    const row = rows[id];
+    const row = recordAt(rows,id);
     const button = make('button', label(row), 'result');
     button.type = 'button';
     button.setAttribute('aria-current', String(ids.includes(selection)));
-    const names=[...new Set(ids.map(i=>company(rows[i])))];
+    const names=[...new Set(ids.map(i=>company(recordAt(rows,i))))];
     button.append(make('strong', names.slice(0,3).join(' · ')+(names.length>3?' +'+(names.length-3):'')),
       make('span', [distances && kilometres(distances[id]),summary(row),bands(row)].filter(Boolean).join(' · ')),
       make('span',ids.length>1?'First of '+number(ids.length)+' records here · Explore all →':'Inspect record →'));
@@ -372,10 +373,11 @@ function setupFilters(){
   const fixed=fixedFile();
   providers=new Map();
   const values=[new Set(),new Set(),new Set()];
-  for(const r of rows){
-    if(!providers.has(r[5]))providers.set(r[5],provider(value(r,5)));
-    values[0].add(value(r,fixed?10:15)||'?');
-    if(!fixed){values[1].add(value(r,13)||'?');values[2].add(value(r,12)||'?');}
+  for(let i=0;i<rows.length;i++){
+    const owner=field(rows,i,5);
+    if(!providers.has(owner))providers.set(owner,provider(index[owner]));
+    values[0].add(index[field(rows,i,fixed?10:15)]||'?');
+    if(!fixed){values[1].add(index[field(rows,i,13)]||'?');values[2].add(index[field(rows,i,12)]||'?');}
   }
   owners=[...providers.keys()];
   const saved=requested;requested={};
@@ -426,8 +428,8 @@ function compare(){
   }
   get('summary-note').textContent=groups.size?'Each bar counts distinct coordinates in your results. Several antennas, frequencies or licence holders can appear at one point.':'Try another provider, a wider radius or fewer filters.';
   get('type-heading').textContent=fixed?'Locations by authorization status':'Locations by supporting structure';
-  chart('providers',positionCounts(groups,id=>company(rows[id])),'provider',{});
-  chart('types',positionCounts(groups,id=>value(rows[id],fixed?10:13)||'?'),fixed?'status':'structure',fixed?{}:structures);
+  chart('providers',positionCounts(groups,id=>providers.get(field(rows,id,5))),'provider',{});
+  chart('types',positionCounts(groups,id=>index[field(rows,id,fixed?10:13)]||'?'),fixed?'status':'structure',fixed?{}:structures);
 }
 
 function configureBand(band) {
@@ -481,7 +483,7 @@ function filter() {
     if (terms.length) normalizedIndex ??= index.map(normalize);
     if (nearby) distances ??= distancesFrom(rows, nearby);
     options = {terms, minimum:min, maximum:max, ...range, radius:nearby?.radius};
-    const accepts=rowPredicate(chosen,index,providers);
+    const accepts=Object.values(chosen).some(Boolean) ? rowPredicate(chosen,index,providers) : undefined;
     if(terms.length)for(const i of owners)normalizedIndex[i]=normalize(index[i]+' '+providers.get(i));
     matches = filterRecords(rows, normalizedIndex, {...options, accepts, distances});
     get('message').textContent = `${number(matches.length)} of ${number(rows.length)} records in this extract${nearby ? ' · nearest first' : ''}`;
@@ -525,10 +527,9 @@ function showImport(kind) {
 }
 
 function matchesManifest(payload, shard) {
-  return Array.isArray(payload.index) && Array.isArray(payload.rows)
+  return Array.isArray(payload.index) && hasWidth(payload.rows, shard.kind === 'terrestrial' ? 18 : 12)
     && payload.rows.length === shard.count && shard.csvSha256
-    && ['kind', 'province', 'count', 'extractDate', 'csvSha256'].every(k => payload.source?.[k] === shard[k])
-    && payload.rows.every(row => Array.isArray(row) && row.length === (shard.kind !== 'terrestrial' ? 12 : 18));
+    && ['kind', 'province', 'count', 'extractDate', 'csvSha256'].every(k => payload.source?.[k] === shard[k]);
 }
 
 async function load() {
@@ -576,11 +577,11 @@ async function load() {
     get('band-summary').textContent='Loading the linked TX band for '+province+'…';
 
   }
-  get('message').textContent = `Loading ${number(active.count)} records for ${province}…`;
+  const size = transfer(active)?.bytes;
+  const download = size ? ' · '+number(Math.ceil(size/1000))+' kB compressed' : '';
+  get('message').textContent = `Loading ${number(active.count)} records for ${province}${download}…`;
   try {
-    const response = await fetch('./' + active.file + '?v=' + active.csvSha256, {signal: attempt.signal});
-    if (!response.ok) throw Error('Extract file could not be loaded');
-    const payload = await response.json();
+    const payload = await readRegion(active.file, active, attempt.signal);
     if (attempt !== controller) return;
     if (!matchesManifest(payload, active)) {
       get('message').textContent = 'The regional file does not match this edition. Reload to check for an update.';
@@ -679,7 +680,7 @@ new ResizeObserver(()=>map.invalidateSize({pan:false})).observe(get('map'));
 map.on('moveend', queueMap);
 get('fit-results').onclick=()=>{
   if(!positions.length)return;
-  const bounds=L.latLngBounds(positions.map(ids=>rows[ids[0]].slice(0,2)));
+  const bounds=L.latLngBounds(positions.map(ids=>recordAt(rows,ids[0]).slice(0,2)));
   map.fitBounds(bounds,{padding:[28,28],maxZoom:16,animate:false});
 };
 get('empty-clear').onclick=()=>get('reset').click();
@@ -775,7 +776,7 @@ get('export').addEventListener('click', () => {
   header.push('provider_display_group');
   if (nearby) header.push('distance_km', 'search_centre_latitude', 'search_centre_longitude', 'search_radius_km');
   const selectedRows = matches.slice(0, 10000).map(id => {
-    const row = rows[id];
+    const row = recordAt(rows,id);
     const fields = [active.province, active.kind, ...row.slice(0, 4), ...row.slice(4,12).map(i => index[i]), active.extractDate, ...row.slice(12).map(i=>index[i]), company(row)];
     if (nearby) fields.push(Number(distances[id].toFixed(3)), nearby.lat, nearby.lng, nearby.radius);
     return fields;

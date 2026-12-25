@@ -1,3 +1,4 @@
+import {field, recordAt} from './transfers.mjs';
 const diameter = count => count === 1 ? 12 : count < 10 ? 30 : count < 100 ? 34 :
   count < 1000 ? 40 : count < 10000 ? 48 : 56;
 
@@ -18,7 +19,7 @@ export function groupLocations({positions, rows, bounds, project, zoom}) {
   const {south, north, west, east} = bounds;
   const visible = [];
   for (const ids of positions) {
-    const [lat, lng] = rows[ids[0]];
+    const lat = field(rows,ids[0],0), lng = field(rows,ids[0],1);
     if (lat >= south && lat <= north && lng >= west && lng <= east) visible.push(ids);
   }
   if (visible.length <= 24 || zoom >= 16) {
@@ -30,7 +31,7 @@ export function groupLocations({positions, rows, bounds, project, zoom}) {
   const step = visible.length > 120 ? 56 : 38;
   const cells = new Map();
   for (const ids of visible) {
-    const [lat, lng] = rows[ids[0]];
+    const lat = field(rows,ids[0],0), lng = field(rows,ids[0],1);
     const {x, y} = project([lat, lng]);
     const key = Math.floor(x / step) + ',' + Math.floor(y / step);
     const point = {x, y, count: 1, ids, south: lat, north: lat, west: lng, east: lng};
@@ -74,7 +75,7 @@ export function drawLocations({L, map, points, positions, rows, number, label, c
   for (const group of groups) {
     visible += group.count;
     if (group.count === 1) {
-      const {ids} = group, id = ids[0], row = rows[id];
+      const {ids} = group, id = ids[0], row = recordAt(rows,id);
       const point = L.circleMarker([row[0], row[1]], {
         color: '#005a58', weight: 2, fillColor: '#8df0cd', fillOpacity: 1, radius: 5,
         bubblingMouseEvents: false,
